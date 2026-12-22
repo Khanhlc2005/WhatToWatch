@@ -1,0 +1,1 @@
+n=357 agreement=0.874 kappa=0.811 weighted_kappa=0.857 binary_agreement(rel>=1)=0.952

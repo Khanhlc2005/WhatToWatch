@@ -1,0 +1,4 @@
+config,n_calls,p50_ms,p95_ms,mean_ms,candidates_reranked,gpu,embedding_device,fp16,cpu
+dense,180,20.3,29.1,22.3,0,NVIDIA GeForce RTX 3050 Laptop GPU,cuda,True,x86_64
+hybrid,180,23.4,28.9,23.9,0,NVIDIA GeForce RTX 3050 Laptop GPU,cuda,True,x86_64
+hybrid_rerank,180,364.0,440.2,367.9,50,NVIDIA GeForce RTX 3050 Laptop GPU,cuda,True,x86_64
