@@ -1,11 +1,12 @@
 package com.project.movie_recommendation;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-@Disabled("Disabled in CI until test database is configured")
+// Needs a real MySQL: set SPRING_DATASOURCE_URL (CI does) to run it.
+@EnabledIfEnvironmentVariable(named = "SPRING_DATASOURCE_URL", matches = ".+")
 class MovieRecommendationApplicationTests {
 
 	@Test

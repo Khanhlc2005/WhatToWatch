@@ -1,10 +1,10 @@
 name: AI Service CI
 on:
   pull_request:
-    paths: ["ai-service/**", "requirements.txt", ".github/workflows/ai-service-ci.yml"]
+    paths: ["ai-service/**", "data/scripts/**", "data/tests/**", "data/evaluation/**", "data/seeds/**", "qdrant/**", "requirements.txt", ".github/workflows/ai-service-ci.yml"]
   push:
     branches: [main]
-    paths: ["ai-service/**", "requirements.txt", ".github/workflows/ai-service-ci.yml"]
+    paths: ["ai-service/**", "data/scripts/**", "data/tests/**", "data/evaluation/**", "data/seeds/**", "qdrant/**", "requirements.txt", ".github/workflows/ai-service-ci.yml"]
 
 jobs:
   lint-test:
@@ -22,3 +22,6 @@ jobs:
       - run: pip install ruff pytest
       - run: ruff check .
       - run: python -m pytest -q tests
+      - name: Data pipeline tests
+        working-directory: .
+        run: PYTHONPATH=ai-service python -m pytest -q data/tests
