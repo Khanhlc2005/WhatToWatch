@@ -152,7 +152,7 @@ def test_compare_asks_again_when_fuzzy_titles_tie(monkeypatch) -> None:
 
 def test_compare_asks_again_when_only_weak_matches(monkeypatch) -> None:
     _fuzzy(monkeypatch, [{"id": 3, "title": "Inception"}])
-    ids, ask = chat_tools._comparison_ids("compare Film One and incestion zzz", [])
+    ids, _ = chat_tools._comparison_ids("compare Film One and incestion zzz", [])
     assert ids == []
 
 

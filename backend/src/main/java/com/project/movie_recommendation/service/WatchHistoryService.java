@@ -58,6 +58,7 @@ public class WatchHistoryService {
         return toResponse(watchHistory);
     }
 
+    @Transactional(readOnly = true)
     public PageResponse<WatchHistoryResponse> getMyWatchHistory(int page, int size) {
         User user = getCurrentUser();
         Pageable pageable = PageRequest.of(page > 0 ? page - 1 : 0, size);

@@ -83,6 +83,14 @@ class PreferenceSyncServiceTest {
     }
 
     @Test
+    void startupRequeuesUsersWhoHaveEnoughRatings() {
+        when(ratings.findUserIdsWithAtLeast(3)).thenReturn(List.of(1L));
+        sync.requeueRatedUsers();
+        sync.drain();
+        verify(ai).rebuildPreference(new AiRecommendationContracts.PreferenceSnapshot(1L, List.of()));
+    }
+
+    @Test
     void refusesCallsWithoutTransaction() {
         assertThrows(IllegalStateException.class, () -> sync.afterCommit(1L));
     }

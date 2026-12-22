@@ -9,3 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
+        env:
+          # Placeholders: Compose refuses to parse without them.
+          JWT_SIGNER_KEY: ci-placeholder
+          MYSQL_ROOT_PASSWORD: ci-placeholder
+          MYSQL_APP_PASSWORD: ci-placeholder

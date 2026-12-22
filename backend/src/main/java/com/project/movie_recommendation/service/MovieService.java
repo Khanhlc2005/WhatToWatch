@@ -2,6 +2,7 @@ package com.project.movie_recommendation.service;
 
 import com.project.movie_recommendation.client.AiServiceClient;
 import com.project.movie_recommendation.dto.ai.AiMovieSearchResponse;
+import com.project.movie_recommendation.dto.ai.AiSimilarResponse;
 import com.project.movie_recommendation.dto.request.MovieFilterRequest;
 import com.project.movie_recommendation.dto.response.HomeFeedResponse;
 import com.project.movie_recommendation.dto.response.MovieDetailResponse;
@@ -9,6 +10,7 @@ import com.project.movie_recommendation.dto.response.MovieSummaryResponse;
 import com.project.movie_recommendation.dto.response.MovieTitleMatchResponse;
 import com.project.movie_recommendation.dto.response.PageResponse;
 import com.project.movie_recommendation.dto.response.RecommendationMovieResponse;
+import com.project.movie_recommendation.dto.response.SimilarMoviesResponse;
 import com.project.movie_recommendation.dto.response.TrailerResponse;
 import com.project.movie_recommendation.entity.Genre;
 import com.project.movie_recommendation.entity.Movie;
@@ -16,6 +18,7 @@ import com.project.movie_recommendation.exception.AppException;
 import com.project.movie_recommendation.exception.ErrorCode;
 import com.project.movie_recommendation.mapper.MovieMapper;
 import com.project.movie_recommendation.repository.MovieRepository;
+import com.project.movie_recommendation.repository.specification.MovieRanking;
 import com.project.movie_recommendation.repository.specification.MovieSpecification;
 import lombok.AccessLevel;
 import lombok.extern.slf4j.Slf4j;
@@ -43,8 +46,10 @@ public class MovieService {
     MovieRepository movieRepository;
     MovieMapper movieMapper;
     AiServiceClient aiServiceClient;
+    MovieRanking movieRanking;
 
     private static final int HOME_FEED_GENRE_COUNT = 6;
+    private static final int SIMILAR_COUNT = 12;
 
     @Transactional(readOnly = true)
     public HomeFeedResponse getHomeFeed(RecommendationMovieResponse recommendation, int rowLimit) {
@@ -71,8 +76,11 @@ public class MovieService {
         List<Genre> popularGenres = movieRepository.findPopularGenres(PageRequest.of(0, HOME_FEED_GENRE_COUNT));
         List<HomeFeedResponse.GenreRowResponse> genreRows = popularGenres.stream()
                 .map(genre -> {
+                    MovieFilterRequest byGenre = new MovieFilterRequest();
+                    byGenre.setGenreIds(List.of(genre.getId()));
                     List<MovieSummaryResponse> movies = movieRepository
-                            .findTopMoviesByGenreId(genre.getId(), PageRequest.of(0, rowLimit))
+                            .findBy(MovieSpecification.filterMovies(byGenre, movieRanking),
+                                    q -> q.limit(rowLimit).all())
                             .stream()
                             .map(movieMapper::toMovieSummaryResponse)
                             .toList();
@@ -91,7 +99,8 @@ public class MovieService {
                 : null;
 
         MovieDetailResponse heroMovie = heroMovieId != null
-                ? movieRepository.findById(heroMovieId).map(this::toDetailWithSimilar).orElse(null)
+                ? movieRepository.findById(heroMovieId).filter(MovieService::isVisible)
+                        .map(this::toDetailWithSimilar).orElse(null)
                 : null;
 
         return HomeFeedResponse.builder()
@@ -106,25 +115,50 @@ public class MovieService {
 
     @Transactional(readOnly = true)
     public MovieDetailResponse getMovieDetail(Long id) {
-        Movie movie = movieRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.MOVIE_NOT_FOUND));
-        return toDetailWithSimilar(movie);
+        return toDetailWithSimilar(findVisible(id));
     }
 
     private MovieDetailResponse toDetailWithSimilar(Movie movie) {
         MovieDetailResponse detail = movieMapper.toMovieDetailResponse(movie);
         if (movie.getReleaseDate() != null && movie.getOriginalLanguage() != null) {
-            LocalDate date = movie.getReleaseDate();
-            detail.setSimilarMovies(movieRepository.findRelatedByLanguageAndDate(
-                            movie.getId(), movie.getOriginalLanguage(), date.minusYears(5), date.plusYears(5))
-                    .stream().map(movieMapper::toMovieSummaryResponse).toList());
+            detail.setSimilarMovies(sameLanguageAndEra(movie));
         }
         return detail;
     }
 
+    private List<MovieSummaryResponse> sameLanguageAndEra(Movie movie) {
+        LocalDate date = movie.getReleaseDate();
+        if (date == null || movie.getOriginalLanguage() == null) return List.of();
+        return movieRepository.findRelatedByLanguageAndDate(
+                        movie.getId(), movie.getOriginalLanguage(), date.minusYears(5), date.plusYears(5))
+                .stream().map(movieMapper::toMovieSummaryResponse).toList();
+    }
+
+    /** Separate from the detail endpoint, which the chat service calls once per candidate movie. */
+    public SimilarMoviesResponse getSimilarMovies(Long id) {
+        Movie movie = findVisible(id);
+        AiSimilarResponse response = aiServiceClient.similarMovies(id, SIMILAR_COUNT);
+        List<Long> rankedIds = response == null || response.hits() == null ? List.of()
+                : response.hits().stream()
+                .map(AiSimilarResponse.Hit::movieId)
+                .filter(other -> other != null && !other.equals(id))
+                .distinct()
+                .toList();
+        Map<Long, Movie> found = movieRepository.findAllById(rankedIds).stream()
+                .collect(Collectors.toMap(Movie::getId, other -> other));
+        List<MovieSummaryResponse> similar = rankedIds.stream()
+                .map(found::get)
+                .filter(Objects::nonNull)
+                .filter(MovieService::isVisible)
+                .map(movieMapper::toMovieSummaryResponse)
+                .toList();
+        return similar.isEmpty()
+                ? new SimilarMoviesResponse("language", sameLanguageAndEra(movie))
+                : new SimilarMoviesResponse("vector", similar);
+    }
+
     public TrailerResponse getMovieTrailer(Long id) {
-        Movie movie = movieRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.MOVIE_NOT_FOUND));
+        Movie movie = findVisible(id);
 
         if (movie.getTrailerKey() == null || movie.getTrailerKey().isBlank()) {
             throw new AppException(ErrorCode.TRAILER_NOT_FOUND);
@@ -134,6 +168,17 @@ public class MovieService {
                 .trailerKey(movie.getTrailerKey())
                 .embedUrl("https://www.youtube.com/embed/" + movie.getTrailerKey())
                 .build();
+    }
+
+    /** Adult titles stay in the catalogue but are never shown. */
+    public static boolean isVisible(Movie movie) {
+        return !Boolean.TRUE.equals(movie.getAdult());
+    }
+
+    private Movie findVisible(Long id) {
+        return movieRepository.findById(id)
+                .filter(MovieService::isVisible)
+                .orElseThrow(() -> new AppException(ErrorCode.MOVIE_NOT_FOUND));
     }
 
     @Cacheable("topRatedMovies")
@@ -151,7 +196,8 @@ public class MovieService {
     }
 
     public PageResponse<MovieSummaryResponse> filterMovies(MovieFilterRequest request, Pageable pageable) {
-        Specification<Movie> spec = MovieSpecification.filterMovies(request);
+        Specification<Movie> spec = MovieSpecification.filterMovies(
+                request, pageable.getSort().isSorted() ? null : movieRanking);
         Page<Movie> movies = movieRepository.findAll(spec, pageable);
 
         List<MovieSummaryResponse> data = movies.getContent().stream()
@@ -170,7 +216,7 @@ public class MovieService {
     public PageResponse<MovieSummaryResponse> searchMovies(String query, int page, int size) {
         String cleanQuery = query.trim();
         int fetchLimit = 50;
-        int queryPage = Math.max(page - 1, 0);
+        int queryPage = page - 1;
 
         long t0 = System.nanoTime();
         AiMovieSearchResponse vectorResponse = aiServiceClient.searchSimilarMovies(cleanQuery, fetchLimit);
@@ -184,6 +230,7 @@ public class MovieService {
                     .totalPages(fallbackPage.getTotalPages())
                     .totalElements(fallbackPage.getTotalElements())
                     .data(fallbackPage.getContent().stream().map(movieMapper::toMovieSummaryResponse).toList())
+                    .searchMode("title")
                     .build();
         }
 
@@ -200,6 +247,7 @@ public class MovieService {
         List<MovieSummaryResponse> hydrated = rankedIds.stream()
                 .map(movieMap::get)
                 .filter(Objects::nonNull)
+                .filter(MovieService::isVisible)
                 .map(movieMapper::toMovieSummaryResponse)
                 .toList();
 
@@ -217,6 +265,7 @@ public class MovieService {
                 .totalPages(totalPages)
                 .totalElements(totalElements)
                 .data(pagedData)
+                .searchMode("hybrid")
                 .build();
     }
 

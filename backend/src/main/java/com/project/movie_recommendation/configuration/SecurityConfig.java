@@ -63,6 +63,9 @@ public class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(){
+        if (signerKey.getBytes().length < 64) {
+            throw new IllegalStateException("JWT_SIGNER_KEY must be at least 64 characters (run tools/setup_env.sh)");
+        }
         SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");
         return NimbusJwtDecoder.withSecretKey(secretKeySpec)
                 .macAlgorithm(MacAlgorithm.HS512)

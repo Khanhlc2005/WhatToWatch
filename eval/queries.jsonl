@@ -1,0 +1,60 @@
+{"qid": "Q001", "query": "best horror movies", "category": "genre", "lang": "en"}
+{"qid": "Q002", "query": "classic film noir detective movies", "category": "genre", "lang": "en"}
+{"qid": "Q003", "query": "animated family movies for kids", "category": "genre", "lang": "en"}
+{"qid": "Q004", "query": "epic fantasy adventure films", "category": "genre", "lang": "en"}
+{"qid": "Q005", "query": "romantic comedy", "category": "genre", "lang": "en"}
+{"qid": "Q006", "query": "phim kinh dị hay nhất", "category": "genre", "lang": "vi"}
+{"qid": "Q007", "query": "phim hành động võ thuật", "category": "genre", "lang": "vi"}
+{"qid": "Q008", "query": "phim hoạt hình dành cho trẻ em", "category": "genre", "lang": "vi"}
+{"qid": "Q009", "query": "phim khoa học viễn tưởng", "category": "genre", "lang": "vi"}
+{"qid": "Q010", "query": "phim tình cảm lãng mạn", "category": "genre", "lang": "vi"}
+{"qid": "Q011", "query": "feel-good movie that makes you smile", "category": "mood", "lang": "en"}
+{"qid": "Q012", "query": "dark and disturbing psychological thriller", "category": "mood", "lang": "en"}
+{"qid": "Q013", "query": "tearjerker that will make me cry", "category": "mood", "lang": "en"}
+{"qid": "Q014", "query": "relaxing cozy movie for a rainy day", "category": "mood", "lang": "en"}
+{"qid": "Q015", "query": "tense edge-of-your-seat suspense", "category": "mood", "lang": "en"}
+{"qid": "Q016", "query": "phim vui nhộn giúp thư giãn sau giờ làm", "category": "mood", "lang": "vi"}
+{"qid": "Q017", "query": "phim buồn khiến người xem khóc", "category": "mood", "lang": "vi"}
+{"qid": "Q018", "query": "phim u ám, ám ảnh, căng thẳng", "category": "mood", "lang": "vi"}
+{"qid": "Q019", "query": "phim ấm áp về tình cảm gia đình", "category": "mood", "lang": "vi"}
+{"qid": "Q020", "query": "phim truyền cảm hứng vượt qua khó khăn", "category": "mood", "lang": "vi"}
+{"qid": "Q021", "query": "a space crew travels through a wormhole to find a new home for humanity", "category": "plot", "lang": "en"}
+{"qid": "Q022", "query": "a man wakes up every day to relive the same day over and over", "category": "plot", "lang": "en"}
+{"qid": "Q023", "query": "group of friends trapped in a remote cabin in the woods with a killer", "category": "plot", "lang": "en"}
+{"qid": "Q024", "query": "an orphan boy discovers he is a wizard and goes to a magic school", "category": "plot", "lang": "en"}
+{"qid": "Q025", "query": "a heist crew plans to rob a casino vault", "category": "plot", "lang": "en"}
+{"qid": "Q026", "query": "một nhóm bạn bị mắc kẹt trên hoang đảo và phải tìm cách sống sót", "category": "plot", "lang": "vi"}
+{"qid": "Q027", "query": "cô gái trẻ phát hiện mình có siêu năng lực và phải cứu thế giới", "category": "plot", "lang": "vi"}
+{"qid": "Q028", "query": "thám tử điều tra vụ giết người hàng loạt bí ẩn", "category": "plot", "lang": "vi"}
+{"qid": "Q029", "query": "chàng trai nghèo yêu con gái nhà giàu nhưng gia đình ngăn cấm", "category": "plot", "lang": "vi"}
+{"qid": "Q030", "query": "robot có cảm xúc yêu con người", "category": "plot", "lang": "vi"}
+{"qid": "Q031", "query": "movies starring Tom Hanks", "category": "actor", "lang": "en"}
+{"qid": "Q032", "query": "films with Leonardo DiCaprio", "category": "actor", "lang": "en"}
+{"qid": "Q033", "query": "Meryl Streep movies", "category": "actor", "lang": "en"}
+{"qid": "Q034", "query": "Jackie Chan action comedy", "category": "actor", "lang": "en"}
+{"qid": "Q035", "query": "Denzel Washington thrillers", "category": "actor", "lang": "en"}
+{"qid": "Q036", "query": "phim có Thành Long đóng", "category": "actor", "lang": "vi"}
+{"qid": "Q037", "query": "phim của Tom Cruise", "category": "actor", "lang": "vi"}
+{"qid": "Q038", "query": "phim có Keanu Reeves", "category": "actor", "lang": "vi"}
+{"qid": "Q039", "query": "phim của Angelina Jolie", "category": "actor", "lang": "vi"}
+{"qid": "Q040", "query": "phim có Johnny Depp", "category": "actor", "lang": "vi"}
+{"qid": "Q041", "query": "movies directed by Christopher Nolan", "category": "director", "lang": "en"}
+{"qid": "Q042", "query": "Quentin Tarantino films", "category": "director", "lang": "en"}
+{"qid": "Q043", "query": "Steven Spielberg directed movies", "category": "director", "lang": "en"}
+{"qid": "Q044", "query": "Hayao Miyazaki animated films", "category": "director", "lang": "en"}
+{"qid": "Q045", "query": "Martin Scorsese crime movies", "category": "director", "lang": "en"}
+{"qid": "Q046", "query": "phim của đạo diễn Christopher Nolan", "category": "director", "lang": "vi"}
+{"qid": "Q047", "query": "phim do Steven Spielberg đạo diễn", "category": "director", "lang": "vi"}
+{"qid": "Q048", "query": "phim của đạo diễn James Cameron", "category": "director", "lang": "vi"}
+{"qid": "Q049", "query": "phim của Bong Joon-ho", "category": "director", "lang": "vi"}
+{"qid": "Q050", "query": "phim của đạo diễn Tim Burton", "category": "director", "lang": "vi"}
+{"qid": "Q051", "query": "something to watch with my girlfriend tonight", "category": "vague", "lang": "en"}
+{"qid": "Q052", "query": "a movie like Inception but less confusing", "category": "vague", "lang": "en"}
+{"qid": "Q053", "query": "a good movie to watch on a long flight", "category": "vague", "lang": "en"}
+{"qid": "Q054", "query": "movies that make you think about life", "category": "vague", "lang": "en"}
+{"qid": "Q055", "query": "underrated hidden gems from the 90s", "category": "vague", "lang": "en"}
+{"qid": "Q056", "query": "tối nay xem phim gì với bạn gái", "category": "vague", "lang": "vi"}
+{"qid": "Q057", "query": "phim nào hay để cả nhà cùng xem dịp Tết", "category": "vague", "lang": "vi"}
+{"qid": "Q058", "query": "phim giống Inception nhưng dễ hiểu hơn", "category": "vague", "lang": "vi"}
+{"qid": "Q059", "query": "gợi ý phim hay để suy ngẫm về cuộc sống", "category": "vague", "lang": "vi"}
+{"qid": "Q060", "query": "phim cũ nhưng đáng xem những năm 90", "category": "vague", "lang": "vi"}

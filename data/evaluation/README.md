@@ -1,3 +1,16 @@
+# Evaluation
+
+## Bộ đang dùng để báo cáo: `eval/`
+
+60 query (30 EN, 30 VI) và 2.381 nhãn thang 0–2, **do Claude chấm**, chưa có người kiểm chứng.
+Mức nhất quán đo được (kappa 0,811 trên 357 mẫu) là Claude với chính nó, không phải với người.
+nDCG@10: dense 0,634; sparse 0,434; hybrid 0,609; hybrid + rerank 0,652. Khoảng tin cậy 95% của
+chênh lệch giữa dense, hybrid và hybrid + rerank đều chứa 0, nên không nói hybrid hay rerank tốt hơn
+dense. Chi tiết và cách tính lại: [`eval/RESULTS.md`](../../eval/RESULTS.md).
+
+Bộ 18 query bên dưới **chưa gán nhãn**, chỉ dùng làm smoke test. Thang của nó là 0–3, khác `eval/`
+(0–2); không gộp hai bộ.
+
 # Evaluation tuần 6
 
 Đánh giá filter F1 dùng `chat_filters_v1.json` với `data/scripts/evaluate_chat_quality.py filters`.

@@ -5,7 +5,8 @@ export type ApiEnvelope<T> = {
 };
 
 export class BackendApiError extends Error {
-  constructor(public status: number, message: string) {
+  // details: the result object some error responses carry (chat returns the conversation to retry in).
+  constructor(public status: number, message: string, public details?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -34,7 +35,8 @@ export async function backendRequest<T>(path: string, init: RequestInit = {}, ti
         : body.code === 1002 ? 409
         : body.code === 1005 || body.code === 1004 ? 401
         : response.status;
-      throw new BackendApiError(status, body.message || 'Request failed');
+      throw new BackendApiError(status, body.message || 'Request failed',
+        body.result as unknown as Record<string, unknown> | undefined);
     }
     if (body.result === undefined && !allowMissingResult) throw new BackendApiError(502, 'Backend response is missing data');
     if (body.result === undefined) return null as unknown as T;

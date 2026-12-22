@@ -61,7 +61,6 @@ def recommend_movies(request: RecommendationRequest) -> RecommendationResponse:
     query_filter = build_payload_filter(request.filters)
     excluded = set(request.exclude_movie_ids)
     if excluded:
-        query_filter = query_filter or models.Filter()
         query_filter.must_not = list(query_filter.must_not or []) + [models.FieldCondition(
             key="movie_id", match=models.MatchAny(any=sorted(excluded))
         )]

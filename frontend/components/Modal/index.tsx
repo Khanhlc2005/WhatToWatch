@@ -2,7 +2,8 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import styles from '../../styles/Modal.module.scss';
 import { ModalContext } from '../../context/ModalContext';
-import { Trailer, youtubeTrailerSearchUrl } from '../../lib/movies';
+import { SimilarMovies, toMovie, Trailer, youtubeTrailerSearchUrl } from '../../lib/movies';
+import { Movie } from '../../types';
 import AddToList from '../AddToList';
 import LibraryActions, { signedIn } from '../LibraryActions';
 import { ADD_TO_LIST_ENABLED } from '../../config/features';
@@ -26,6 +27,7 @@ export default function Modal() {
   const [trailerError, setTrailerError] = useState('');
   const [trailerUnavailable, setTrailerUnavailable] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const [similar, setSimilar] = useState<Movie[] | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   function close() {
@@ -62,6 +64,20 @@ export default function Modal() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [isModal, id, videoReady]);
+
+  // Content-based matches when available; otherwise the details' same-language list stays.
+  useEffect(() => {
+    setSimilar(null);
+    if (!isModal || !id) return;
+    const controller = new AbortController();
+    fetch('/api/movies/' + encodeURIComponent(id) + '/similar', { signal: controller.signal })
+      .then(response => response.ok ? response.json() as Promise<SimilarMovies> : null)
+      .then(body => {
+        if (body?.source === 'vector' && !controller.signal.aborted) setSimilar(body.movies.map(toMovie));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [isModal, id]);
 
   useEffect(() => {
     setTrailerKey('');
@@ -105,6 +121,7 @@ export default function Modal() {
     : '';
   const year = releaseDate?.slice(0, 4);
   const genres = genre || [];
+  const related = similar || modalData.similarMovies;
 
   return (
     <div className={styles.wrap} style={{ display: isModal ? 'flex' : 'none' }}>
@@ -150,10 +167,11 @@ export default function Modal() {
           </dl>
         </div>
         <section className={styles.related}>
-          <SectionHeading title='Similar language and era' />
-          {modalData.similarMovies?.length ? <>
-            <p className={styles.muted}>Movies from around the same time with the same original language.</p>
-            <MovieRow movies={modalData.similarMovies} />
+          <SectionHeading title={similar ? 'More like this' : 'Similar language and era'} />
+          {related?.length ? <>
+            <p className={styles.muted}>{similar ? 'Movies with a similar story and themes.'
+              : 'Movies from around the same time with the same original language.'}</p>
+            <MovieRow movies={related} />
           </> : <StatusNote tone='empty'>No similar movies found.</StatusNote>}
         </section>
       </div>

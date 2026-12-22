@@ -33,6 +33,8 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const bottom = useRef<HTMLDivElement>(null);
+  // A conversation already on screen, so selecting it must not reload it and clear the error.
+  const shown = useRef<number | null>(null);
 
   const handleUnauthorized = useCallback((response: Response): boolean => {
     if (response.status !== 401) return false;
@@ -57,6 +59,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (selectedId === null) { setMessages([]); return; }
+    if (shown.current === selectedId) { shown.current = null; return; }
     let active = true;
     setLoading(true);
     setError('');
@@ -71,12 +74,21 @@ export default function ChatPage() {
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, sending]);
 
+  async function refreshConversations() {
+    const response = await fetch('/api/chat/conversations');
+    if (response.ok) setConversations(await readJson<Conversation[]>(response));
+  }
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = draft.trim();
     if (!message || sending || loading) return;
     const previous = messages;
-    setMessages([...previous, { role: 'user', content: message, recommendedMovies: [], createdAt: new Date().toISOString() }]);
+    const last = previous[previous.length - 1];
+    // Sending a failed message again: it is already in the list.
+    const pending = last?.role === 'user' && last.content === message ? previous
+      : [...previous, { role: 'user' as const, content: message, recommendedMovies: [], createdAt: new Date().toISOString() }];
+    setMessages(pending);
     setDraft('');
     setSending(true);
     setError('');
@@ -86,14 +98,25 @@ export default function ChatPage() {
         body: JSON.stringify({ conversationId: selectedId, message })
       });
       if (handleUnauthorized(response)) return;
-      const reply = await readJson<ChatReply>(response);
+      const body = await response.json();
+      if (!response.ok) {
+        // The backend kept the message: stay in that conversation so sending again does not duplicate it.
+        if (typeof body.conversationId === 'number') {
+          if (selectedId === null) { shown.current = body.conversationId; setSelectedId(body.conversationId); }
+          setDraft(message);
+          setError(body.message || 'Could not send your message.');
+          await refreshConversations();
+          return;
+        }
+        throw new Error(body.message || 'Could not send your message.');
+      }
+      const reply = body as ChatReply;
       setMessages(current => [...current, {
         role: 'assistant', content: reply.reply, recommendedMovies: reply.recommendedMovies || [],
         createdAt: reply.createdAt, status: reply.status
       }]);
       if (selectedId === null) setSelectedId(reply.conversationId);
-      const listResponse = await fetch('/api/chat/conversations');
-      if (listResponse.ok) setConversations(await readJson<Conversation[]>(listResponse));
+      await refreshConversations();
     } catch (reason) {
       setMessages(previous);
       setDraft(message);

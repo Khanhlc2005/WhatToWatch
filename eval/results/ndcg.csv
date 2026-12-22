@@ -1,0 +1,5 @@
+config,n_queries,ndcg_at_10,mrr,mrr_grade2,recall_at_10_pool,precision_at_10
+dense,59,0.6339,0.9348,0.645,0.3167,0.8068
+sparse,59,0.4341,0.6782,0.4678,0.2146,0.5475
+hybrid,59,0.609,0.9181,0.6547,0.2953,0.7492
+hybrid_rerank,59,0.6519,0.8716,0.6448,0.3279,0.7966

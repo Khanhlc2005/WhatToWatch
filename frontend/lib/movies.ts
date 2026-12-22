@@ -9,7 +9,9 @@ export type MovieSummary = {
   releaseDate: string | null;
 };
 
-export type PageResult<T> = { currentPage: number; pageSize: number; totalPages: number; totalElements: number; data: T[] };
+export type PageResult<T> = { currentPage: number; pageSize: number; totalPages: number; totalElements: number; data: T[];
+  // Set by search only: 'title' means the AI service did not answer and only titles were matched.
+  searchMode?: 'hybrid' | 'title' };
 
 export type MovieDetail = {
   id: number;
@@ -29,6 +31,9 @@ export type MovieDetail = {
   cast?: { personId: number; name: string; characterName: string | null; castOrder: number | null }[];
   similarMovies?: MovieSummary[] | null;
 };
+
+// 'language' is the fallback when content similarity is not available.
+export type SimilarMovies = { source: 'vector' | 'language'; movies: MovieSummary[] };
 
 export type Trailer = { trailerKey: string; embedUrl: string };
 

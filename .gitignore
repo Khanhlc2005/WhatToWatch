@@ -60,6 +60,8 @@ docker-compose.override.yml
 CLAUDE.md
 AGENT.md
 PLAN.md
+# Kế hoạch đánh giá là một phần của bộ số liệu, cần được theo dõi
+!eval/PLAN.md
 
 # Local embedding weights
 data/model_cache/

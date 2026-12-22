@@ -86,3 +86,13 @@ class MovieSearchResponse(BaseModel):
     collection: str
     mode: Literal["dense", "sparse", "hybrid"]
     hits: list[MovieSearchHit]
+
+
+class SimilarHit(BaseModel):
+    movie_id: int
+    score: float
+
+
+class SimilarResponse(BaseModel):
+    movie_id: int
+    hits: list[SimilarHit]
