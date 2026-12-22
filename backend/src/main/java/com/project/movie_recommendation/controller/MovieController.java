@@ -67,6 +67,13 @@ public class MovieController {
                 .build();
     }
 
+    @GetMapping("/{id}/similar")
+    public ApiResponse<SimilarMoviesResponse> getSimilarMovies(@PathVariable Long id) {
+        return ApiResponse.<SimilarMoviesResponse>builder()
+                .result(movieService.getSimilarMovies(id))
+                .build();
+    }
+
     @GetMapping("/{id}/trailer")
     public ApiResponse<TrailerResponse> getMovieTrailer(@PathVariable Long id) {
         return ApiResponse.<TrailerResponse>builder()
@@ -103,7 +110,7 @@ public class MovieController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         String term = query.trim();
-        if (term.isEmpty() || term.length() > 100 || page < 0 || size < 1 || size > 40) {
+        if (term.isEmpty() || term.length() > 100 || page < 1 || size < 1 || size > 40) {
             throw new AppException(ErrorCode.INVALID_SEARCH_PARAMS);
         }
         return ApiResponse.<PageResponse<MovieSummaryResponse>>builder()

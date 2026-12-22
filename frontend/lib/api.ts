@@ -10,7 +10,7 @@ export function allowMethod(req: NextApiRequest, res: NextApiResponse, method: s
 
 export function sendError(res: NextApiResponse, error: unknown): void {
   if (error instanceof BackendApiError) {
-    res.status(error.status).json({ message: error.message });
+    res.status(error.status).json({ ...error.details, message: error.message });
     return;
   }
   res.status(500).json({ message: 'Server error' });

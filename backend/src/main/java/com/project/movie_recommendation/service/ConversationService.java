@@ -27,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public class ConversationService {
     ConversationMessageRepository conversationMessageRepository;
     UserRepository userRepository;
     AiServiceClient aiServiceClient;
+    TransactionTemplate transactionTemplate;
     ObjectMapper objectMapper = new ObjectMapper();
 
     private User getCurrentUser() {
@@ -51,8 +53,33 @@ public class ConversationService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
     }
 
-    @Transactional
+    /**
+     * Two short transactions around the AI call, so no database connection is held while the model works.
+     * The user message is committed first: if the AI fails it is kept, and sending the same text again reuses it.
+     */
     public ChatMessageResponse sendMessage(ChatMessageRequest request) {
+        PendingTurn turn = transactionTemplate.execute(status -> storeUserMessage(request));
+
+        AiChatResponse aiResult;
+        try {
+            aiResult = aiServiceClient.sendChatMessage(request.getMessage(), turn.history(), turn.summary());
+            if (aiResult == null || aiResult.getStatus() == null
+                    || !List.of("answered", "no_match", "insufficient_context").contains(aiResult.getStatus())
+                    || aiResult.getReply() == null || aiResult.getReply().isBlank()) {
+                throw new AiServiceUnavailableException("The AI service returned an unusable chat response");
+            }
+        } catch (AiServiceUnavailableException e) {
+            throw e.forConversation(turn.conversationId());
+        }
+
+        AiChatResponse reply = aiResult;
+        return transactionTemplate.execute(status -> storeReply(turn.conversationId(), reply));
+    }
+
+    private record PendingTurn(Long conversationId, List<AiChatHistoryMessage> history, String summary) {
+    }
+
+    private PendingTurn storeUserMessage(ChatMessageRequest request) {
         User user = getCurrentUser();
 
         Conversation conversation;
@@ -70,8 +97,12 @@ public class ConversationService {
                     .build());
         }
 
-        List<ConversationMessage> recent = conversationMessageRepository
-                .findTop10ByConversationIdOrderByIdDesc(conversation.getId());
+        List<ConversationMessage> recent = new ArrayList<>(conversationMessageRepository
+                .findTop10ByConversationIdOrderByIdDesc(conversation.getId()));
+        // An unanswered copy of this text is the failed attempt being retried.
+        boolean retry = !recent.isEmpty() && "user".equals(recent.get(0).getRole())
+                && request.getMessage().equals(recent.get(0).getContent());
+        if (retry) recent.remove(0);
         Collections.reverse(recent);
         updateSummary(conversation, recent);
         List<AiChatHistoryMessage> history = recent.stream().map(message ->
@@ -81,20 +112,22 @@ public class ConversationService {
                         .movieIds(movieIds(recommendedMovies(message)))
                         .build()).toList();
 
-        ConversationMessage userMsg = ConversationMessage.builder()
-                .conversation(conversation)
-                .role("user")
-                .content(request.getMessage())
-                .build();
-        conversationMessageRepository.save(userMsg);
-
-        AiChatResponse aiResult = aiServiceClient.sendChatMessage(
-                request.getMessage(), history, conversation.getSummary());
-        if (aiResult == null || aiResult.getStatus() == null
-                || !List.of("answered", "no_match", "insufficient_context").contains(aiResult.getStatus())
-                || aiResult.getReply() == null || aiResult.getReply().isBlank()) {
-            throw new AiServiceUnavailableException("The AI service returned an unusable chat response");
+        if (!retry) {
+            conversationMessageRepository.save(ConversationMessage.builder()
+                    .conversation(conversation)
+                    .role("user")
+                    .content(request.getMessage())
+                    .build());
         }
+        conversation.setUpdatedAt(LocalDateTime.now());
+
+        return new PendingTurn(conversation.getId(), history, conversation.getSummary());
+    }
+
+    private ChatMessageResponse storeReply(Long conversationId, AiChatResponse aiResult) {
+        // Deleted while the model was answering: nothing to attach the reply to.
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED_ACCESS));
 
         String payloadJson = null;
         if (aiResult.getMovies() != null && !aiResult.getMovies().isEmpty()) {
@@ -108,7 +141,7 @@ public class ConversationService {
         ConversationMessage assistantMsg = ConversationMessage.builder()
                 .conversation(conversation)
                 .role("assistant")
-                .content(aiResult.getReply() != null ? aiResult.getReply() : aiResult.getAnswer())
+                .content(aiResult.getReply())
                 .toolName(aiResult.getToolName())
                 .toolPayloadJson(payloadJson)
                 .build();

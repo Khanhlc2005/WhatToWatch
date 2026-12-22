@@ -71,6 +71,7 @@ public class RatingService {
         return toResponse(rating);
     }
 
+    @Transactional(readOnly = true)
     public RatingResponse getMyRatingForMovie(Long movieId) {
         User user = getCurrentUser();
         return ratingRepository.findByUserAndMovieId(user, movieId)
@@ -92,6 +93,7 @@ public class RatingService {
         preferenceSyncService.afterCommit(user.getId());
     }
 
+    @Transactional(readOnly = true)
     public PageResponse<RatingResponse> getMyRatings(int page, int size) {
         User user = getCurrentUser();
         Pageable pageable = PageRequest.of(page > 0 ? page - 1 : 0, size);

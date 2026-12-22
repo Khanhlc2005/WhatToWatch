@@ -7,6 +7,8 @@ import com.project.movie_recommendation.repository.UserRepository;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -21,7 +23,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/** Single-process, eventually consistent sync. Pending work is not durable across restarts. */
+/**
+ * Single-process, eventually consistent sync. The queue lives in memory, so it is rebuilt from MySQL on startup:
+ * every user with enough ratings is sent again (the snapshot replaces the profile, so resending is harmless).
+ */
 @Slf4j
 @Service
 public class PreferenceSyncService {
@@ -49,6 +54,15 @@ public class PreferenceSyncService {
     @PostConstruct
     void start() {
         worker.scheduleWithFixedDelay(this::drain, 0, 5, TimeUnit.SECONDS);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void requeueRatedUsers() {
+        pending.addAll(ratings.findUserIdsWithAtLeast(3));
+    }
+
+    public void enqueue(Long userId) {
+        pending.add(userId);
     }
 
     public void afterCommit(Long userId) {

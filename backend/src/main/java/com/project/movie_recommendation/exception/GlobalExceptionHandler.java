@@ -14,6 +14,8 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiResponse<?>> handlingAiServiceUnavailable(AiServiceUnavailableException exception) {
         ApiResponse<?> response = ApiResponse.builder().code(5030)
                 .message("The movie assistant is temporarily unavailable. Please try again.")
+                .result(exception.getConversationId() == null ? null
+                        : java.util.Map.of("conversationId", exception.getConversationId()))
                 .build();
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
     }

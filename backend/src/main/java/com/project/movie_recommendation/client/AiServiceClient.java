@@ -6,6 +6,7 @@ import com.project.movie_recommendation.dto.ai.AiChatResponse;
 import com.project.movie_recommendation.dto.ai.AiMovieSearchRequest;
 import com.project.movie_recommendation.dto.ai.AiMovieSearchResponse;
 import com.project.movie_recommendation.dto.ai.AiRecommendationContracts;
+import com.project.movie_recommendation.dto.ai.AiSimilarResponse;
 import com.project.movie_recommendation.exception.AiServiceUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -87,6 +88,18 @@ public class AiServiceClient {
                     .body(AiMovieSearchResponse.class);
         } catch (Exception e) {
             log.warn("Failed to call Qdrant vector search from AI Service: {}. Falling back to lexical search.", e.getMessage());
+            return null;
+        }
+    }
+
+    public AiSimilarResponse similarMovies(Long movieId, int limit) {
+        try {
+            return searchClient.get()
+                    .uri("/internal/qdrant/similar/{id}?limit={limit}", movieId, limit)
+                    .retrieve()
+                    .body(AiSimilarResponse.class);
+        } catch (Exception e) {
+            log.warn("Failed to fetch similar movies: {}", e.getMessage());
             return null;
         }
     }

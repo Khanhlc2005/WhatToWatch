@@ -3,9 +3,10 @@ from qdrant_client import models
 from app.schemas.retrieval import MovieFilters
 
 
-def build_payload_filter(filters: MovieFilters) -> models.Filter | None:
+def build_payload_filter(filters: MovieFilters) -> models.Filter:
     must = []
-    must_not = []
+    # Adult titles stay in the collection but are never returned.
+    must_not = [models.FieldCondition(key="adult", match=models.MatchValue(value=True))]
     for field, values in (
         ("genres", filters.genres),
         ("language", filters.languages),
@@ -24,4 +25,4 @@ def build_payload_filter(filters: MovieFilters) -> models.Filter | None:
     ):
         if lower is not None or upper is not None:
             must.append(models.FieldCondition(key=field, range=models.Range(gte=lower, lte=upper)))
-    return models.Filter(must=must, must_not=must_not) if must or must_not else None
+    return models.Filter(must=must, must_not=must_not)

@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,13 +40,14 @@ class ConversationServiceTest {
         ConversationMessageRepository messages = mock(ConversationMessageRepository.class);
         UserRepository users = mock(UserRepository.class);
         AiServiceClient ai = mock(AiServiceClient.class);
-        ConversationService service = new ConversationService(conversations, messages, users, ai);
+        ConversationService service = new ConversationService(conversations, messages, users, ai, transactions());
         User user = User.builder().id(7L).email("user@example.com").build();
         Conversation conversation = Conversation.builder().id(3L).user(user).build();
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("user@example.com", null));
         when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(conversations.findByIdAndUserId(3L, 7L)).thenReturn(Optional.of(conversation));
+        when(conversations.findById(3L)).thenReturn(Optional.of(conversation));
         List<ConversationMessage> all = new ArrayList<>();
         for (long id = 1; id <= 12; id++) {
             all.add(ConversationMessage.builder().id(id).conversation(conversation)
@@ -79,7 +82,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messages = mock(ConversationMessageRepository.class);
         UserRepository users = mock(UserRepository.class);
         AiServiceClient ai = mock(AiServiceClient.class);
-        ConversationService service = new ConversationService(conversations, messages, users, ai);
+        ConversationService service = new ConversationService(conversations, messages, users, ai, transactions());
         User user = User.builder().id(7L).email("user@example.com").build();
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("user@example.com", null));
@@ -92,8 +95,41 @@ class ConversationServiceTest {
         when(ai.sendChatMessage(anyString(), anyList(), nullable(String.class)))
                 .thenReturn(AiChatResponse.builder().reply("Malformed AI response").build());
 
-        assertThrows(AiServiceUnavailableException.class, () -> service.sendMessage(
+        var failure = assertThrows(AiServiceUnavailableException.class, () -> service.sendMessage(
                 ChatMessageRequest.builder().message("Recommend a movie").build()));
+        assertEquals(3L, failure.getConversationId());
         verify(messages, times(1)).save(any(ConversationMessage.class));
+    }
+
+    @Test
+    void resendingAfterAFailureDoesNotStoreTheMessageTwice() {
+        ConversationRepository conversations = mock(ConversationRepository.class);
+        ConversationMessageRepository messages = mock(ConversationMessageRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        AiServiceClient ai = mock(AiServiceClient.class);
+        ConversationService service = new ConversationService(conversations, messages, users, ai, transactions());
+        User user = User.builder().id(7L).email("user@example.com").build();
+        Conversation conversation = Conversation.builder().id(3L).user(user).build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user@example.com", null));
+        when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(conversations.findByIdAndUserId(3L, 7L)).thenReturn(Optional.of(conversation));
+        when(conversations.findById(3L)).thenReturn(Optional.of(conversation));
+        when(messages.findTop10ByConversationIdOrderByIdDesc(3L)).thenReturn(List.of(ConversationMessage.builder()
+                .id(1L).conversation(conversation).role("user").content("Recommend a movie").build()));
+        when(ai.sendChatMessage(anyString(), anyList(), nullable(String.class))).thenReturn(
+                AiChatResponse.builder().status("no_match").reply("Nothing yet.").build());
+
+        service.sendMessage(ChatMessageRequest.builder().conversationId(3L).message("Recommend a movie").build());
+
+        verify(ai).sendChatMessage(eq("Recommend a movie"), eq(List.of()), isNull());
+        ArgumentCaptor<ConversationMessage> saved = ArgumentCaptor.forClass(ConversationMessage.class);
+        verify(messages).save(saved.capture());
+        assertEquals("assistant", saved.getValue().getRole());
+    }
+
+    /** Runs each callback directly; the manager only records begin and commit. */
+    private static TransactionTemplate transactions() {
+        return new TransactionTemplate(mock(PlatformTransactionManager.class));
     }
 }

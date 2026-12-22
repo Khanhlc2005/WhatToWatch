@@ -5,7 +5,6 @@ import com.project.movie_recommendation.client.AiServiceClient;
 import com.project.movie_recommendation.dto.ai.AiRecommendationContracts;
 import com.project.movie_recommendation.dto.response.MovieSummaryResponse;
 import com.project.movie_recommendation.entity.Movie;
-import com.project.movie_recommendation.entity.Rating;
 import com.project.movie_recommendation.entity.User;
 import com.project.movie_recommendation.mapper.MovieMapper;
 import com.project.movie_recommendation.repository.MovieRepository;
@@ -67,9 +66,9 @@ class RecommendationServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("user@example.com", null));
         when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
-        when(ratings.findByUser(user)).thenReturn(List.of());
+        when(ratings.findMovieIdsByUserId(7L)).thenReturn(List.of());
         var service = new RecommendationService(users, ratings, mock(MovieRepository.class),
-                mock(MovieMapper.class), ai);
+                mock(MovieMapper.class), ai, mock(PreferenceSyncService.class));
 
         var result = service.recommend(10);
         assertEquals("cold_start", result.status());
@@ -87,8 +86,7 @@ class RecommendationServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("user@example.com", null));
         when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
-        when(ratings.findByUser(user)).thenReturn(List.of(
-                rating(user, 1L, 5.0), rating(user, 2L, 4.0), rating(user, 3L, 1.0)));
+        when(ratings.findMovieIdsByUserId(7L)).thenReturn(List.of(1L, 2L, 3L));
         when(ai.recommendMovies(any())).thenAnswer(invocation -> {
             AiRecommendationContracts.RecommendationRequest request = invocation.getArgument(0);
             assertEquals("final", request.ranking());
@@ -109,7 +107,7 @@ class RecommendationServiceTest {
             Movie movie = invocation.getArgument(0);
             return MovieSummaryResponse.builder().id(movie.getId()).build();
         });
-        var service = new RecommendationService(users, ratings, movies, mapper, ai);
+        var service = new RecommendationService(users, ratings, movies, mapper, ai, mock(PreferenceSyncService.class));
 
         var result = service.recommend(10);
         assertEquals("ready", result.status());
@@ -130,17 +128,30 @@ class RecommendationServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("user@example.com", null));
         when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
-        when(ratings.findByUser(user)).thenReturn(List.of(
-                rating(user, 1L, 5), rating(user, 2L, 4), rating(user, 3L, 1)));
+        when(ratings.findMovieIdsByUserId(7L)).thenReturn(List.of(1L, 2L, 3L));
         var service = new RecommendationService(users, ratings, mock(MovieRepository.class),
-                mock(MovieMapper.class), ai);
+                mock(MovieMapper.class), ai, mock(PreferenceSyncService.class));
         var result = service.recommend(10);
         assertEquals("unavailable", result.status());
         assertTrue(result.hits().isEmpty());
     }
 
-    private Rating rating(User user, long movieId, double score) {
-        return Rating.builder().user(user).movie(Movie.builder().id(movieId).build())
-                .rating(score).build();
+    @Test
+    void coldStartFromAiRequeuesAUserWhoHasEnoughRatings() {
+        UserRepository users = mock(UserRepository.class);
+        RatingRepository ratings = mock(RatingRepository.class);
+        AiServiceClient ai = mock(AiServiceClient.class);
+        PreferenceSyncService sync = mock(PreferenceSyncService.class);
+        User user = User.builder().id(7L).email("user@example.com").build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user@example.com", null));
+        when(users.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(ratings.findMovieIdsByUserId(7L)).thenReturn(List.of(1L, 2L, 3L));
+        when(ai.recommendMovies(any())).thenReturn(
+                new AiRecommendationContracts.RecommendationResponse("cold_start", List.of()));
+
+        new RecommendationService(users, ratings, mock(MovieRepository.class),
+                mock(MovieMapper.class), ai, sync).recommend(10);
+        verify(sync).enqueue(7L);
     }
 }
