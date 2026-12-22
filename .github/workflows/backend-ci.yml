@@ -23,7 +23,7 @@ jobs:
       SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/whattowatch_db?useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ci-only
-      JWT_SIGNER_KEY: ci-only-signer-key-ci-only-signer-key-ci-only-signer-key-000000
+      JWT_SIGNER_KEY: ci-only-signer-key-ci-only-signer-key-ci-only-signer-key-000000-ci-only
     defaults:
       run:
         working-directory: backend
