@@ -117,6 +117,7 @@ public class Movie {
     Set<Keyword> keywords = new HashSet<>();
 
     @OneToMany(mappedBy = "movie", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("castOrder ASC")
     @Builder.Default
     List<MovieCast> cast = new ArrayList<>();
 
