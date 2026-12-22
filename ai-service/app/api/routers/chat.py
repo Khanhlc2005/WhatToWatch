@@ -1,4 +1,5 @@
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
@@ -38,6 +39,28 @@ router = APIRouter(
 )
 
 
+# "the first one", "phim thứ hai": a position in the list the assistant showed last.
+# The word after the ordinal matters: "the first film by Nolan" is a new search, not a reference.
+ORDINALS = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "last": -1,
+            "đầu tiên": 0, "thứ nhất": 0, "thứ 1": 0, "thứ hai": 1, "thứ 2": 1,
+            "thứ ba": 2, "thứ 3": 2, "cuối cùng": -1}
+ORDINAL_REFERENCE = re.compile(
+    r"\bthe (first|1st|second|2nd|third|3rd|last) (?:one\b|(?:movie|film)\b(?!\s+(?:by|of|from|in|about)\b))"
+    r"|(?:phim|cái) (đầu tiên|thứ nhất|thứ 1|thứ hai|thứ 2|thứ ba|thứ 3|cuối cùng)(?!\s+(?:của|về|do)\b)"
+)
+
+
+def _referenced_movie_id(request: ChatRequest) -> int | None:
+    match = ORDINAL_REFERENCE.search(request.message.casefold())
+    if match is None:
+        return None
+    position = ORDINALS[match[1] or match[2]]
+    for turn in reversed(request.history):
+        if turn.role == "assistant" and turn.movie_ids:
+            return turn.movie_ids[position] if position < len(turn.movie_ids) else None
+    return None
+
+
 def _follow_up_movie_ids(request: ChatRequest) -> list[int]:
     question = request.message.casefold()
     references = ("phim đó", "phim này", "bộ phim đó", "bộ phim này", "phim ấy", "the movie", "that film", "this film")
@@ -68,7 +91,16 @@ def chat(request: ChatRequest) -> ChatResponse:
     extracted = _validated_filters(request.message, request.filters)
     comparison = is_comparison(request.message)
     context = request.movie_context if request.movie_context is not None else []
-    if request.movie_context is None and not comparison:
+    referenced_id = None if comparison else _referenced_movie_id(request)
+    search = None
+    if request.movie_context is None and referenced_id is not None:
+        # The question is about one movie already shown: new search results would only distract the model.
+        try:
+            context = build_context_for_movie_ids([referenced_id])
+        except MovieCatalogUnavailable as exc:
+            logger.exception("Chat catalog lookup failed")
+            raise HTTPException(status_code=503, detail="Movie catalog is unavailable") from exc
+    elif request.movie_context is None and not comparison:
         prior_ids = _follow_up_movie_ids(request)
         try:
             search = search_movies(MovieSearchRequest(
@@ -100,7 +132,7 @@ def chat(request: ChatRequest) -> ChatResponse:
         if comparison:
             result = answer_with_comparison_tool(request.message, context, request.history)
             tool_name = "compare_movies"
-        elif request.movie_context is None and not search.hits and not context:
+        elif request.movie_context is None and not context and (search is None or not search.hits):
             result = RAGAnswer(
                 status="no_match", answer="No matching movies were found in the available data.", movies=[],
             )

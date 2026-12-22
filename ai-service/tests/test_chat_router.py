@@ -4,8 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from requests import ConnectionError
 
+from app.api.routers.chat import _referenced_movie_id
 from app.llm_client import OllamaClient
 from app.main import app
+from app.schemas.chat import ChatRequest
 from app.services.rag import load_sample_context
 
 client = TestClient(app)
@@ -141,3 +143,21 @@ def test_summary_is_passed_as_memory_data(monkeypatch) -> None:
         "movie_context": [movie.model_dump()],
     })
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("Tell me more about the first one", 11),
+    ("Who directed the second movie?", 22),
+    ("Phim thứ hai nói về gì?", 22),
+    ("Kể thêm về phim đầu tiên", 11),
+    ("What about the last one?", 33),
+    ("Recommend the first film by Nolan", None),
+    ("Tìm phim đầu tiên của Nolan", None),
+    ("Tell me more about the third one", 33),
+])
+def test_ordinal_references_point_into_the_last_shown_list(message, expected) -> None:
+    request = ChatRequest(message=message, history=[
+        {"role": "assistant", "content": "Older list", "movie_ids": [99]},
+        {"role": "assistant", "content": "Three movies", "movie_ids": [11, 22, 33]},
+    ])
+    assert _referenced_movie_id(request) == expected
