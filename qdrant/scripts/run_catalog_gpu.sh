@@ -3,7 +3,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 python_bin="$repo_root/ai-service/.venv-gpu/bin/python"
-export HF_HOME="$repo_root/data/model_cache"
+export HF_HOME="${HF_CACHE_DIR:-$repo_root/data/model_cache}"
+[ -d "$HF_HOME/hub/models--BAAI--bge-m3" ] || { echo "BAAI/bge-m3 not found under $HF_HOME; set HF_CACHE_DIR" >&2; exit 1; }
 export EMBEDDING_MODEL_PATH="$HF_HOME/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
 export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 mkdir -p data/processed
