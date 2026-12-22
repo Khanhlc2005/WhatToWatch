@@ -8,17 +8,30 @@ server:
 spring:
   application:
     name: movie-recommendation
+  config:
+    # Lets `mvn spring-boot:run` from backend/ use the same .env as Docker Compose.
+    import: "optional:file:../.env[.properties]"
   datasource:
-    url: "jdbc:mysql://localhost:3306/movie-recommendation"
-    username: root
-    password: root
+    # No passwords here: set them in .env (tools/setup_env.sh) or the environment.
+    url: "jdbc:mysql://localhost:${MYSQL_HOST_PORT:3306}/whattowatch_db"
+    username: whattowatch
+    password: ${MYSQL_APP_PASSWORD}
   jpa:
+    # A connection must not stay attached to a request while it waits for the AI service.
+    open-in-view: false
     hibernate:
       ddl-auto: update
       show-sql: true
 
 jwt:
-  signerKey: "CjyrY242aNdw6Rr3FsqDvvQ5SA0OmggwsNVnG8a3mfNZa5yJ6jYhWNDeH2C2iFhp"
+  # At least 64 characters (HS512). The application does not start without it.
+  signerKey: ${JWT_SIGNER_KEY}
 
 ai-service:
   url: "http://localhost:8010"
+
+app:
+  ranking:
+    # Default browse order: (v*R + m*C) / (v + m). m = min-votes, C = mean-rating (catalogue average, 22/12/2026).
+    min-votes: 25000
+    mean-rating: 6.25

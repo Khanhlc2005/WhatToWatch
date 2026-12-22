@@ -64,10 +64,13 @@ services:
     container_name: whattowatch-mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run tools/setup_env.sh}
       MYSQL_DATABASE: whattowatch_db
+      # Created only when the volume is new; for an existing volume run tools/upgrade_mysql_volume.sh.
+      MYSQL_USER: whattowatch
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?run tools/setup_env.sh}
     ports:
-      - "${MYSQL_HOST_PORT:-3306}:3306"
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./data/mysql/movies_data.sql:/docker-entrypoint-initdb.d/01-movies_data.sql:ro
@@ -88,17 +91,16 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-      ai-service:
-        condition: service_started
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/whattowatch_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_DATASOURCE_USERNAME: whattowatch
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_APP_PASSWORD:?run tools/setup_env.sh}
+      JWT_SIGNER_KEY: ${JWT_SIGNER_KEY:?run tools/setup_env.sh}
       SERVER_SERVLET_CONTEXT_PATH: /movie-recommendation
       AI_SERVICE_URL: http://ai-service:8010
-      AI_SERVICE_SEARCH_TIMEOUT_SECONDS: ${AI_SERVICE_SEARCH_TIMEOUT_SECONDS:-120}
+      AI_SERVICE_SEARCH_TIMEOUT_SECONDS: ${AI_SERVICE_SEARCH_TIMEOUT_SECONDS:-30}
       AI_SERVICE_CHAT_TIMEOUT_SECONDS: ${AI_SERVICE_CHAT_TIMEOUT_SECONDS:-390}
     networks:
       - whattowatch-network
