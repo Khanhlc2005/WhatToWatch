@@ -30,7 +30,13 @@ public final class AiRecommendationContracts {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Filters(
             @JsonProperty("year_min") Integer yearMin,
-            @JsonProperty("year_max") Integer yearMax) {}
+            @JsonProperty("year_max") Integer yearMax,
+            List<String> genres,
+            @JsonProperty("rating_min") Double ratingMin) {
+        public Filters(Integer yearMin, Integer yearMax) {
+            this(yearMin, yearMax, null, null);
+        }
+    }
 
     public record RecommendationResponse(String status, List<Hit> hits) {}
 

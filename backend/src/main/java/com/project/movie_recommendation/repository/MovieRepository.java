@@ -34,4 +34,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     @Query("select new com.project.movie_recommendation.repository.MovieGenre(m.id, g.id) from Movie m join m.genres g where m.id in :ids")
     List<MovieGenre> findGenreIds(@Param("ids") Collection<Long> ids);
+
+    @Query("select new com.project.movie_recommendation.repository.GenreName(g.id, g.name) from Genre g order by g.id")
+    List<GenreName> findAllGenres();
 }

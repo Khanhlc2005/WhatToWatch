@@ -39,7 +39,7 @@ public class WatchlistService {
     UserRepository userRepository;
     MovieMapper movieMapper;
 
-    private static final String DEFAULT_WATCHLIST_NAME = "Default Watchlist";
+    static final String DEFAULT_WATCHLIST_NAME = "Default Watchlist";
 
     private User getCurrentUser() {
         var context = SecurityContextHolder.getContext();
