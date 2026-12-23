@@ -89,4 +89,21 @@ class AiServiceClientTest {
                 new AiRecommendationContracts.Filters(2025, null)));
         server.verify();
     }
+
+    @Test
+    void chatStreamReportsStagesThenReturnsTheResult() {
+        server.expect(requestTo("http://ai.invalid/internal/chat/stream")).andRespond(
+                org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess("""
+                        event: stage
+                        data: {"stage": "searching"}
+
+                        event: result
+                        data: {"status": "answered", "answer": "Hi", "reply": "Hi", "movies": [], "tool_name": null}
+
+                        """, org.springframework.http.MediaType.TEXT_EVENT_STREAM));
+        java.util.List<String> stages = new java.util.ArrayList<>();
+        assertEquals("Hi", ai.streamChatMessage("hello", java.util.List.of(), null, stages::add).getReply());
+        assertEquals(java.util.List.of("searching"), stages);
+        server.verify();
+    }
 }

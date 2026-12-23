@@ -33,6 +33,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -58,11 +60,22 @@ public class ConversationService {
      * The user message is committed first: if the AI fails it is kept, and sending the same text again reuses it.
      */
     public ChatMessageResponse sendMessage(ChatMessageRequest request) {
+        return answer(request, turn ->
+                aiServiceClient.sendChatMessage(request.getMessage(), turn.history(), turn.summary()));
+    }
+
+    /** {@link #sendMessage} with the AI service's progress stages passed on while it works. */
+    public ChatMessageResponse streamMessage(ChatMessageRequest request, Consumer<String> onStage) {
+        return answer(request, turn ->
+                aiServiceClient.streamChatMessage(request.getMessage(), turn.history(), turn.summary(), onStage));
+    }
+
+    private ChatMessageResponse answer(ChatMessageRequest request, Function<PendingTurn, AiChatResponse> ai) {
         PendingTurn turn = transactionTemplate.execute(status -> storeUserMessage(request));
 
         AiChatResponse aiResult;
         try {
-            aiResult = aiServiceClient.sendChatMessage(request.getMessage(), turn.history(), turn.summary());
+            aiResult = ai.apply(turn);
             if (aiResult == null || aiResult.getStatus() == null
                     || !List.of("answered", "no_match", "insufficient_context").contains(aiResult.getStatus())
                     || aiResult.getReply() == null || aiResult.getReply().isBlank()) {

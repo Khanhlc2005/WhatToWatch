@@ -124,6 +124,8 @@ All ports listen on `127.0.0.1` only. These three services are enough for browsi
 
 ### Semantic search, recommendations and chat
 
+`POST /chat/stream` answers like `POST /chat` but as server-sent events: `stage` events (`understanding`, `searching`, `reading`, `writing`), then one `result` or `error` event. The model's tokens are not streamed, because a reply is only shown after it has been checked against the catalogue.
+
 1. Get `movies-46923-2026-10-11.snapshot` from the team, then restore it (needs Python 3; an existing collection is not overwritten):
 
    ```bash

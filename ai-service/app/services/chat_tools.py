@@ -212,25 +212,32 @@ def _catalog_movies(ids: list[int], context: list[MovieContext]) -> list[MovieCo
 
 def _fact(question: str, movie: MovieContext) -> tuple[str, str] | None:
     text = question.casefold()
-    if any(term in text for term in ("đạo diễn", "director")) and movie.director:
+    if any(term in text for term in ("đạo diễn", "director", "directed")) and movie.director:
         return "Director", movie.director
     if any(term in text for term in ("diễn viên", "actor", "cast")) and movie.cast:
         return "Cast", ", ".join(movie.cast[:5])
-    if any(term in text for term in ("năm phát hành", "năm nào", "release year")) and movie.year:
+    if any(term in text for term in ("năm phát hành", "năm nào", "release year", "released", "what year")) and movie.year:
         return "Release year", str(movie.year)
-    if any(term in text for term in ("thời lượng", "runtime")) and movie.runtime_minutes:
+    if any(term in text for term in ("thời lượng", "runtime", "how long")) and movie.runtime_minutes:
         return "Runtime", f"{movie.runtime_minutes} minutes"
     if any(term in text for term in ("điểm imdb", "rating")) and movie.imdb_rating is not None:
         return "IMDb rating", str(movie.imdb_rating)
     if any(term in text for term in ("thể loại", "genre")) and movie.genres:
         return "Genres", ", ".join(movie.genres)
-    if any(term in text for term in ("nội dung", "tóm tắt", "plot", "summary")) and movie.overview:
+    if any(term in text for term in ("nội dung", "tóm tắt", "plot", "summary", "about")) and movie.overview:
         return "Overview", movie.overview
     return None
 
 
+def has_fact(question: str, movie: MovieContext) -> bool:
+    """Whether the catalog alone can answer the question about this movie."""
+    return _fact(question, movie) is not None
+
+
 def answer_with_detail_tool(question: str, context: list[MovieContext], history: list[ChatHistoryMessage]) -> RAGAnswer:
     ids = _selected_ids(question, context, history)
+    if not ids and len(context) == 1 and context[0].movie_id.isdecimal():
+        ids = [int(context[0].movie_id)]
     if len(ids) != 1:
         return RAGAnswer(status="insufficient_context", answer="Which movie would you like to ask about?", movies=[])
     movies = _catalog_movies(ids, context)

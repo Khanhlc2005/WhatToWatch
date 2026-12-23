@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Conversation } from '../../lib/chat';
 import { formatWhen } from '../../lib/apiTime';
 import Button from '../ui/Button';
@@ -15,6 +16,7 @@ export interface ConversationListProps {
 }
 
 export default function ConversationList({ items, selected, busy, onNew, onSelect, onDelete }: ConversationListProps): React.ReactElement {
+  const [confirming, setConfirming] = useState<number | null>(null);
   return <aside className={styles.list} aria-label='Conversations'>
     <Button variant='primary' icon='plus' block disabled={busy} onClick={onNew}>New conversation</Button>
     <h2 className={styles.heading}>RECENT</h2>
@@ -30,7 +32,13 @@ export default function ConversationList({ items, selected, busy, onNew, onSelec
             {when && <span className={styles.when}>{when}</span>}
           </button>
           <IconButton icon='trash' label={`Delete conversation ${item.title}`} variant='danger' disabled={busy}
-            onClick={() => onDelete(item.id)} />
+            aria-expanded={confirming === item.id} onClick={() => setConfirming(item.id)} />
+          {confirming === item.id && <div className={styles.confirm} role='group' aria-label='Confirm deleting this conversation'>
+            <span>Delete this conversation? This cannot be undone.</span>
+            <Button size='sm' autoFocus onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button size='sm' variant='ghost-danger' icon='trash' disabled={busy}
+              onClick={() => { setConfirming(null); onDelete(item.id); }}>Delete</Button>
+          </div>}
         </li>;
       })}
     </ul>

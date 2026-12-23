@@ -108,7 +108,11 @@ def _to_context(hit: MovieSearchHit, detail: dict) -> MovieContext | None:
     cast = detail.get("cast")
     cast_names = [member.get("name") for member in cast if isinstance(member, dict)
                   and isinstance(member.get("name"), str)] if isinstance(cast, list) else []
-    genres = list(dict.fromkeys(genre for genre in hit.genres if genre))[:8]
+    # Movies reloaded from the conversation have no search hit, so the catalog supplies their genres.
+    listed = detail.get("genres")
+    catalog_genres = [genre.get("name") for genre in listed if isinstance(genre, dict)
+                      and isinstance(genre.get("name"), str)] if isinstance(listed, list) else []
+    genres = list(dict.fromkeys(genre for genre in (hit.genres or catalog_genres) if genre))[:8]
     try:
         return MovieContext(
             movie_id=str(hit.movie_id),
