@@ -10,6 +10,8 @@ public enum ErrorCode {
     EMAIL_INVALID(1006, "Invalid email format"),
     EMAIL_IS_REQUIRED(1007, "Email must not be blank"),
     UNAUTHORIZED_ACCESS(1008, "You do not have permission to access this resource"),
+    INVALID_CREDENTIALS(1005, "Incorrect email or password"),
+    INVALID_REQUEST(1009, "Invalid request parameters"),
 
     MOVIE_NOT_FOUND(2001, "Movie not found"),
     TRAILER_NOT_FOUND(2002, "Trailer not found for this movie"),
@@ -24,7 +26,7 @@ public enum ErrorCode {
 
     WATCH_HISTORY_NOT_FOUND(4001, "Watch history record not found"),
 
-    RATING_INVALID(5001, "Rating value must be between 1.0 and 5.0"),
+    RATING_INVALID(5001, "Rating must be a whole number from 1 to 5"),
     RATING_NOT_FOUND(5002, "Rating not found"),
     ;
 
