@@ -9,6 +9,7 @@ import LibraryActions, { signedIn } from '../LibraryActions';
 import { ADD_TO_LIST_ENABLED } from '../../config/features';
 import MovieRow from '../List/MovieRow';
 import MovieRating from '../MovieRating';
+import WatchProviders from '../WatchProviders';
 import Chip from '../ui/Chip';
 import IconButton from '../ui/IconButton';
 import Perforation from '../ui/Perforation';
@@ -174,6 +175,7 @@ export default function Modal() {
           <div className={styles.column}>
             <h3 className={styles.eyebrow}>OVERVIEW</h3>
             <p>{overview || 'No overview is available for this movie.'}</p>
+            {isModal && id && <WatchProviders movieId={id} />}
             {id && <MovieRating movieId={id} />}
           </div>
           <dl className={styles.facts}>

@@ -1,0 +1,12 @@
+@import './tokens';
+
+.providers { display: flex; flex-direction: column; gap: $space-3; min-width: 0; }
+.eyebrow { margin: 0; color: $ink-muted; @include eyebrow; }
+.group { display: grid; grid-template-columns: 56px 1fr; gap: $space-3; align-items: start; }
+.label { color: $ink-muted; @include body-s; line-height: 40px; }
+.logos {
+  display: flex; flex-wrap: wrap; gap: $space-2; min-width: 0; margin: 0; padding: 0; list-style: none;
+  img { display: block; width: 40px; height: 40px; border-radius: $radius-md; }
+  a { display: block; border-radius: $radius-md; &:focus-visible { @include focus-ring(2px); } }
+}
+.providers .credit { color: $ink-faint; @include body-s; }
