@@ -3,6 +3,7 @@ import Link from 'next/link';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { ModalContext } from '../context/ModalContext';
+import useQuickRating, { CARD_RATING } from '../hooks/useQuickRating';
 import { HomeFeed, rowAnchor, rowTitle } from '../lib/homeFeed';
 import { readApiJson } from '../lib/readApiJson';
 import styles from '../styles/Page.module.scss';
@@ -27,6 +28,7 @@ export default function Browse(): React.ReactElement {
   const latest = useRef(0);
   const heroId = useRef<number>();
   const scrolled = useRef(false);
+  const rating = useQuickRating(feed?.myRatings);
 
   // Reloads keep what is on screen until the new feed arrives.
   const load = useCallback(async (authChanged = false) => {
@@ -60,7 +62,9 @@ export default function Browse(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    const onRating = () => { void load(); };
+    const onRating = (event: Event) => {
+      if ((event as CustomEvent).detail?.source !== CARD_RATING) void load();
+    };
     const onAuth = () => { void load(true); };
     void load();
     window.addEventListener('wtw-rating-change', onRating);
@@ -127,7 +131,8 @@ export default function Browse(): React.ReactElement {
             <StatusNote tone='empty'>No new picks for you right now. Rate more movies to refresh them.</StatusNote>
           </div>}
 
-          {feed?.rows.map(row => <HomeRow key={row.id} row={row} />)}
+          {feed?.rows.map(row => <HomeRow key={row.id} row={row}
+            rating={feed.status === 'guest' ? undefined : rating} />)}
         </main>
       </Layout>
     </>

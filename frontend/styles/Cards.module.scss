@@ -22,6 +22,8 @@
 .info { display: flex; flex-direction: column; gap: 2px; padding: $space-3 2px 0; min-width: 0; }
 .title { overflow: hidden; @include label; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .reason { margin: $space-1 0 0; color: $ink-muted; font-size: 13px; line-height: 18px; }
+.quickRate { display: flex; flex-wrap: wrap; margin: $space-1 0; button { display: grid; place-items: center; width: 30px; height: 32px; padding: 0; border: 0; border-radius: $radius-pill; background: transparent; color: $line-strong; cursor: pointer; &:hover:not(:disabled) { background: $surface-300; } &:disabled { cursor: wait; } } .starOn { color: $marquee; } }
+.rateError { width: 100%; color: $danger; @include body-s; }
 
 // Top 10: two-digit rank numeral beside the poster
 .ranked { width: 224px; flex-direction: row; flex-wrap: wrap; align-items: flex-end; .posterButton { width: 160px; } .info { width: 100%; padding-left: 64px; } }

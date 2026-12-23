@@ -4,6 +4,7 @@ import { Movie } from '../../types';
 import { ModalContext } from '../../context/ModalContext';
 import styles from '../../styles/Cards.module.scss';
 import LibraryActions from '../LibraryActions';
+import QuickRate from '../QuickRate';
 import Icon from '../ui/Icon';
 import Poster from '../ui/Poster';
 import TicketMeta from '../ui/TicketMeta';
@@ -14,16 +15,19 @@ export interface MovieCardProps {
   rank?: number;
   // Fill the grid column instead of the fixed 176px row width.
   fluid?: boolean;
+  // Quick stars are shown only when the page can save them.
+  userRating?: number;
+  onRate?: (movieId: string, value: number) => Promise<boolean>;
 }
 
-export default function MovieCard({ item, reason, rank, fluid = false }: MovieCardProps): React.ReactElement {
+export default function MovieCard({ item, reason, rank, fluid = false, userRating, onRate }: MovieCardProps): React.ReactElement {
   const router = useRouter();
   const { setModalData, setIsModal } = useContext(ModalContext);
 
   const openDetail = () => {
     setModalData(item);
     setIsModal(true);
-    const from = router.pathname === '/search' || router.pathname === '/library/[kind]'
+    const from = router.pathname === '/search' || router.pathname === '/for-you' || router.pathname === '/library/[kind]'
       ? router.asPath : typeof router.query.from === 'string' ? router.query.from : '';
     const url = '/movies/' + item.id + (from ? '?from=' + encodeURIComponent(from) : '');
     void router.push(url, undefined, { scroll: false });
@@ -39,6 +43,7 @@ export default function MovieCard({ item, reason, rank, fluid = false }: MovieCa
       <span className={styles.title} title={item.title}>{item.title}</span>
       <TicketMeta rating={item.rating} year={item.releaseDate?.slice(0, 4) || 'MOVIE'} highlight />
       {reason && <p className={styles.reason}>{reason}</p>}
+      {onRate && <QuickRate title={item.title} value={userRating} onRate={value => onRate(item.id, value)} />}
       <LibraryActions movieId={item.id} compact />
     </div>
   </article>;

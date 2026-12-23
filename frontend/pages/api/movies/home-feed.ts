@@ -13,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const path = '/movies/home-feed?' + params;
   // Longer than the default: the backend waits for the AI service (5 s per call) before answering.
   const load = (token?: string) => backendRequest<HomeFeed>(path,
-    token ? { headers: { Authorization: 'Bearer ' + token } } : {}, 35000);
+    token ? { headers: { Authorization: 'Bearer ' + token } } : {}, 45000);
   const token = req.cookies.wtw_session;
   try {
     let feed: HomeFeed;
