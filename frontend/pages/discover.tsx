@@ -48,7 +48,12 @@ export default function Discover() {
         return body as PageResult<MovieSummary>;
       })
       .then(body => { if (active) setResults(body); })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load movies.'); })
+      .catch(reason => {
+        if (!active) return;
+        // The previous filters' movies must not sit under this error.
+        setResults(null);
+        setError(reason instanceof Error ? reason.message : 'Could not load movies.');
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [router.isReady, applied, current]);

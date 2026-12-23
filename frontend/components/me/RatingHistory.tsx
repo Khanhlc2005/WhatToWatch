@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RatingItem } from '../../lib/activity';
 import { formatMonthDay } from '../../lib/apiTime';
 import { posterUrl } from '../../lib/movies';
@@ -17,6 +18,7 @@ export interface RatingHistoryProps {
 }
 
 export default function RatingHistory({ items, busyId, onChange, onRemove }: RatingHistoryProps): React.ReactElement {
+  const [confirming, setConfirming] = useState<number | null>(null);
   if (items.length === 0) {
     return <StatusNote tone='empty' block title='No ratings yet'
       action={<Button size='sm' href='/browse'>Explore movies</Button>}>
@@ -41,8 +43,14 @@ export default function RatingHistory({ items, busyId, onChange, onRemove }: Rat
         <div className={styles.actions}>
           <IconButton icon='edit' label={`Change rating for ${item.movieTitle}`} disabled={busyId === item.id} onClick={() => onChange(item)} />
           <IconButton icon='trash' label={`Remove rating for ${item.movieTitle}`} variant='danger' disabled={busyId === item.id}
-            onClick={() => onRemove(item)} />
+            aria-expanded={confirming === item.id} onClick={() => setConfirming(item.id)} />
         </div>
+        {confirming === item.id && <div className={styles.confirm} role='group' aria-label={`Confirm removing your rating for ${item.movieTitle}`}>
+          <span>Remove your rating? This cannot be undone.</span>
+          <Button size='sm' autoFocus onClick={() => setConfirming(null)}>Cancel</Button>
+          <Button size='sm' variant='ghost-danger' icon='trash' disabled={busyId === item.id}
+            onClick={() => { setConfirming(null); onRemove(item); }}>Remove</Button>
+        </div>}
       </li>;
     })}
   </ul>;

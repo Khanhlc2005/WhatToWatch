@@ -48,7 +48,7 @@ public class RatingService {
         Movie movie = movieRepository.findById(request.getMovieId())
                 .orElseThrow(() -> new AppException(ErrorCode.MOVIE_NOT_FOUND));
 
-        if (request.getRating() < 1.0 || request.getRating() > 5.0) {
+        if (request.getRating() < 1.0 || request.getRating() > 5.0 || request.getRating() % 1 != 0) {
             throw new AppException(ErrorCode.RATING_INVALID);
         }
 

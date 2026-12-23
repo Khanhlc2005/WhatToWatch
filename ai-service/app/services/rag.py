@@ -119,15 +119,15 @@ def parse_answer(raw: str, context: list[MovieContext]) -> RAGAnswer:
             raise RAGGroundingError("Model cited a movie absent from context")
     if answer.status == "no_match":
         answer = answer.model_copy(update={
-            "answer": "No matching movies were found in the provided context."
+            "answer": "I couldn't find a matching movie in the collection."
         })
     elif answer.status == "insufficient_context":
         answer = answer.model_copy(update={
-            "answer": "The provided movie context does not have enough information to answer this question."
+            "answer": "I don't have enough movie information to answer that."
         })
     elif "movie_id" in answer.answer or answer.answer.lstrip().startswith("movies"):
         answer = answer.model_copy(update={
-            "answer": "I found a matching movie in the provided context."
+            "answer": "I found a matching movie."
         })
     return answer
 
@@ -177,7 +177,7 @@ def _grounded_reason(question: str, movie: MovieContext) -> str:
         return f"Runtime: {movie.runtime_minutes} minutes"
     if movie.imdb_rating is not None:
         return f"IMDb rating: {movie.imdb_rating}"
-    return f"Movie in context: {movie.title}"
+    return f"Title: {movie.title}"
 
 
 def _recommendation_bounds(question: str) -> tuple[int, int] | None:
@@ -236,7 +236,7 @@ def _complete_recommendations(
     if not candidates:
         return RAGAnswer(
             status="no_match",
-            answer="No matching movies were found in the provided context.",
+            answer="I couldn't find a matching movie in the collection.",
             movies=[],
         )
     by_id = {movie.movie_id: movie for movie in candidates}
@@ -259,7 +259,7 @@ def _complete_recommendations(
                 len(result.movies), len(selected), len(candidates))
     return RAGAnswer(
         status="answered",
-        answer=f"I found {len(selected)} movies in the provided context.",
+        answer=f"I found {len(selected)} movies for you.",
         movies=[movie.model_copy(update={"reason": _grounded_reason(question, by_id[movie.movie_id])})
                 for movie in selected],
     )
@@ -288,9 +288,9 @@ def _grounded_response(question: str, result: RAGAnswer, context: list[MovieCont
         if len(answer) < 12:
             answer = f"{selected[0].title}: {answer}"
     elif len(selected) > 1:
-        answer = f"I found {len(selected)} matching movies in the provided context."
+        answer = f"I found {len(selected)} matching movies."
     else:
-        answer = "I found a matching movie in the provided context."
+        answer = "I found a matching movie."
     movies = [
         movie.model_copy(update={"reason": _grounded_reason(question, by_id[movie.movie_id])})
         for movie in result.movies
@@ -341,13 +341,13 @@ def answer_question(
     if not context:
         return RAGAnswer(
             status="insufficient_context",
-            answer="There is no movie context available to answer this question.",
+            answer="I don't have enough movie information to answer that.",
             movies=[],
         )
     if _missing_facts(question, context):
         return RAGAnswer(
             status="insufficient_context",
-            answer="The provided movie context does not have enough information to answer this question.",
+            answer="I don't have enough movie information to answer that.",
             movies=[],
         )
     prompt = build_user_prompt(question, context, history, summary)

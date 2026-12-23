@@ -82,7 +82,7 @@ def test_fallback_and_malformed_answer_text_are_normalized() -> None:
     no_match = parse_answer(
         '{"status":"no_match","answer":"no_match only","movies":[]}', [movie]
     )
-    assert no_match.answer.startswith("No matching movies")
+    assert no_match.answer == "I couldn't find a matching movie in the collection."
     payload = json.loads(_output(movie))
     payload["answer"] = "movies: [{movie_id: tmdb:157336}]"
     answered = parse_answer(json.dumps(payload), [movie])
@@ -206,7 +206,7 @@ def test_recommendation_adds_verified_matching_movies_when_model_returns_one() -
         context[1].movie_id, context[0].movie_id, context[2].movie_id,
     ]
     assert all(movie.reason.startswith("Genres: ") for movie in result.movies)
-    assert result.answer == "I found 3 movies in the provided context."
+    assert result.answer == "I found 3 movies for you."
 
 
 def test_recommendation_respects_explicit_one_movie_request() -> None:

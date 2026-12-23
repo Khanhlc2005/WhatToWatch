@@ -22,7 +22,7 @@ export default function WatchHistory({ items, total, busy, onRemove, onClear }: 
   const [confirming, setConfirming] = useState(false);
 
   if (items.length === 0) {
-    return <StatusNote tone='empty' block title='Nothing watched yet'>Movies you open and watch will show up here.</StatusNote>;
+    return <StatusNote tone='empty' block title='Nothing watched yet'>Movies whose trailer you play will show up here.</StatusNote>;
   }
 
   // Entries arrive newest first, so groups keep that order.

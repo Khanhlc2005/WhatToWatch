@@ -33,7 +33,7 @@ export default function Home(): React.ReactElement {
         <h1>Find a great movie.<br /><em>Enjoy it tonight.</em></h1>
         <p>Your next great story is waiting. Start with top rated and newly released movies.</p>
         <div className={styles.actions}>
-          <Button variant='primary' href='/login' iconRight='arrow-up-right'>Start exploring</Button>
+          <Button variant='primary' href='/browse' iconRight='arrow-up-right'>Start exploring</Button>
           <Button href='/register'>Create an account</Button>
         </div>
       </div>

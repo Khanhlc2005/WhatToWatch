@@ -248,9 +248,14 @@ def answer_with_detail_tool(question: str, context: list[MovieContext], history:
     if fact is None:
         return RAGAnswer(status="insufficient_context", answer="The catalog does not have the requested fact for this movie.", movies=[])
     label, value = fact
+    # An overview is already a sentence, and repeating it on the card would show the same text twice.
+    end = "" if value.rstrip().endswith((".", "!", "?", "…")) else "."
+    reason = f"{label}: {value}"
+    if label == "Overview":
+        reason = "Genres: " + ", ".join(movie.genres) if movie.genres else f"Title: {movie.title}"
     return RAGAnswer(
-        status="answered", answer=f"{label} for {movie.title}: {value}.",
-        movies=[AnswerMovie(movie_id=movie.movie_id, title=movie.title, reason=f"{label}: {value}")],
+        status="answered", answer=f"{label} for {movie.title}: {value}{end}",
+        movies=[AnswerMovie(movie_id=movie.movie_id, title=movie.title, reason=reason)],
     )
 
 

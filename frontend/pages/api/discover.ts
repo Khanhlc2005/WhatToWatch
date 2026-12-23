@@ -6,12 +6,18 @@ import { GENRE_FILTER_ENABLED, RATING_FILTER_ENABLED } from '../../config/featur
 
 const numeric = ['yearFrom', 'yearTo', 'minRuntime', 'maxRuntime', ...(RATING_FILTER_ENABLED ? ['minRating', 'maxRating'] : [])];
 
+const MAX_PAGE = 5000; // the whole catalogue is about 2,350 pages of 20
+const labels: Record<string, string> = {
+  yearFrom: 'first year', yearTo: 'last year', minRuntime: 'minimum runtime', maxRuntime: 'maximum runtime',
+  minRating: 'minimum rating', maxRating: 'maximum rating'
+};
+
 // GET /movies/filter. The page is 1-based here; the backend's Pageable is 0-based.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!allowMethod(req, res, 'GET')) return;
   const params = new URLSearchParams();
   const page = Number(req.query.page || 1);
-  if (!Number.isSafeInteger(page) || page < 1 || page > 500) {
+  if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAGE) {
     res.status(400).json({ message: 'Invalid page number' });
     return;
   }
@@ -25,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const value = req.query[key];
     if (value === undefined || value === '') continue;
     if (typeof value !== 'string' || !/^\d{1,4}(\.\d)?$/.test(value)) {
-      res.status(400).json({ message: 'Invalid ' + key });
+      res.status(400).json({ message: 'Invalid ' + labels[key] });
       return;
     }
     params.set(key, value);
@@ -34,7 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const from = params.get(low);
     const to = params.get(high);
     if (from !== null && to !== null && Number(from) > Number(to)) {
-      res.status(400).json({ message: `${low} must not be greater than ${high}` });
+      res.status(400).json({ message: `The ${labels[low]} must not be greater than the ${labels[high]}.` });
       return;
     }
   }
