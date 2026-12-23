@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -60,6 +61,8 @@ public class HomeFeedService {
     private static final int MIN_RATINGS = 3;
     private static final int MAX_EXCLUDED = 10000;
     private static final double LIKED = 4.0;
+    // The AI profile gives this rating no weight, so it cannot help build one.
+    private static final double NEUTRAL = 3.0;
     private static final int MAX_SEEDS = 3;
     // The same size as the /for-you page, so both list the movies in the same order.
     private static final int FOR_YOU_CANDIDATES = 100;
@@ -124,7 +127,8 @@ public class HomeFeedService {
             page.rated = page.ratings.stream().map(RatedMovie::movieId).collect(Collectors.toSet());
             page.saved = watchLater(page.userId).stream().filter(id -> !page.rated.contains(id)).toList();
         }
-        List<AiRecommendationContracts.Hit> picks = page.ratings.size() < MIN_RATINGS ? List.of() : firstPicks(page);
+        long informative = page.ratings.stream().filter(rating -> rating.rating() != NEUTRAL).count();
+        List<AiRecommendationContracts.Hit> picks = informative < MIN_RATINGS ? List.of() : firstPicks(page);
         load(page, picks.stream().map(AiRecommendationContracts.Hit::movieId).toList());
         List<HomeFeedResponse.Item> forYou = items(page, picks, movie -> page.wanted(movie.getId()));
 
@@ -327,6 +331,8 @@ public class HomeFeedService {
                         && all.containsKey(stat.genreId()))
                 .min(Comparator.comparing(GenreStat::average).reversed()
                         .thenComparing(Comparator.comparingLong(GenreStat::ratings).reversed())
+                        .thenComparing(GenreStat::latest,
+                                Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder()).reversed())
                         .thenComparing(GenreStat::genreId))
                 .map(stat -> all.get(stat.genreId()))
                 .orElse(null);

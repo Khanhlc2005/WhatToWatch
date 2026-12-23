@@ -88,7 +88,7 @@ export default function ForYou() {
         Could not load your recommendations.
       </StatusNote>}
       {result?.status === 'cold_start' && <StatusNote tone='invite'>
-        No picks yet. Rate at least 3 movies; if you just did, check back in a moment.
+        No picks yet. Rate at least 3 movies you liked or disliked (3 stars does not count); if you just did, check back in a moment.
       </StatusNote>}
       {result?.status === 'unavailable' && <StatusNote tone='error'
         action={<Button onClick={() => { void load(); }}>Try again</Button>}>

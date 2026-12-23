@@ -118,7 +118,7 @@ export default function Browse(): React.ReactElement {
               <Link href='/login?next=%2Fbrowse%23for-you'><a className={cards.noteLink}>Sign in</a></Link> and rate 3 movies to get picks made for you.
             </StatusNote>}
             {feed.status === 'cold_start' && <StatusNote tone='invite'>
-              Rate at least 3 movies you have watched (1–5 stars) to get personalized picks.
+              Rate at least 3 movies you liked or disliked to get personalized picks. 3-star ratings are neutral and do not count.
             </StatusNote>}
             {feed.status === 'preparing' && <StatusNote tone='info'>
               We are preparing your recommendations. Check back in a moment.

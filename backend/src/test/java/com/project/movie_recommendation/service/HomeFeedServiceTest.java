@@ -155,7 +155,7 @@ class HomeFeedServiceTest {
     /** Action is the favourite: two ratings averaging 4.5; Comedy is below the threshold. */
     void likesAction() {
         when(ratings.findGenreStats(7L)).thenReturn(List.of(
-                new GenreStat(28L, 2, 4.5), new GenreStat(35L, 3, 3.4)));
+                new GenreStat(28L, 2, 4.5, null), new GenreStat(35L, 3, 3.4, null)));
     }
 
     static boolean filteredByGenre(AiRecommendationContracts.RecommendationRequest request) {
@@ -321,7 +321,7 @@ class HomeFeedServiceTest {
         signIn(rated(1, 2), rated(2, 2), rated(3, 2));
         recommendations();
         when(ratings.findGenreStats(7L)).thenReturn(List.of(
-                new GenreStat(28L, 1, 5.0), new GenreStat(35L, 2, 3.49)));
+                new GenreStat(28L, 1, 5.0, null), new GenreStat(35L, 2, 3.49, null)));
         assertFalse(rowIds(service.getHomeFeed(null, null)).contains("favorite_genre"));
         verify(ai, never()).recommendMoviesForHome(argThat(HomeFeedServiceTest::filteredByGenre));
     }
@@ -384,7 +384,7 @@ class HomeFeedServiceTest {
 
     @Test
     void ratedAdultAndUnrelatedMoviesAreLeftOut() {
-        signIn(rated(100, 5), rated(101, 2), rated(901, 3));
+        signIn(rated(100, 5), rated(101, 2), rated(901, 1));
         when(ai.recommendMoviesForHome(any())).thenReturn(hits(100, 130), hits(100, 130));
         when(ai.similarMoviesForHome(100L, 50)).thenReturn(similar(101, 180));
         adult = Set.of(102L, 140L);
@@ -422,5 +422,35 @@ class HomeFeedServiceTest {
             long hero = service.getHomeFeed(902L, 901L).hero().getId();
             assertTrue(hero != 901 && hero != 902);
         }
+    }
+
+    @Test
+    void neutralRatingsDoNotCountTowardsAProfile() {
+        signIn(rated(1, 5), rated(2, 5), rated(3, 3), rated(4, 3));
+        when(ai.similarMoviesForHome(anyLong(), anyInt())).thenReturn(similar(100, 149));
+
+        var feed = service.getHomeFeed(null, null);
+
+        // Not "preparing": no profile can ever be built from these, so nothing is queued or asked for.
+        assertEquals("cold_start", feed.status());
+        assertTrue(rowIds(feed).contains("because_you_liked_1"));
+        assertTrue(rowIds(feed).contains("outside_usual"));
+        verify(ai, never()).recommendMoviesForHome(any());
+        verifyNoInteractions(sync);
+    }
+
+    @Test
+    void equalFavouritesGoToTheMostRecentlyRatedGenre() {
+        signIn(rated(1, 5), rated(2, 5), rated(3, 5));
+        recommendations();
+        when(ai.similarMoviesForHome(anyLong(), anyInt())).thenReturn(similar(600, 649));
+        var older = java.time.LocalDateTime.of(2026, 1, 1, 0, 0);
+        when(ratings.findGenreStats(7L)).thenReturn(List.of(
+                new GenreStat(28L, 2, 5.0, older), new GenreStat(35L, 2, 5.0, older.plusDays(1))));
+
+        var row = service.getHomeFeed(null, null).rows().stream()
+                .filter(r -> r.id().equals("favorite_genre")).findFirst().orElseThrow();
+
+        assertEquals("Comedy", row.genre().name());
     }
 }

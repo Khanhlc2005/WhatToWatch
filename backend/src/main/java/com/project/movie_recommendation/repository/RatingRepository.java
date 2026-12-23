@@ -32,7 +32,7 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
             + "from Rating r where r.user.id = :userId order by r.createdAt desc, r.id desc")
     List<RatedMovie> findRatedMoviesByUserId(@Param("userId") Long userId);
 
-    @Query("select new com.project.movie_recommendation.repository.GenreStat(g.id, count(r), avg(r.rating)) "
+    @Query("select new com.project.movie_recommendation.repository.GenreStat(g.id, count(r), avg(r.rating), max(r.createdAt)) "
             + "from Rating r join r.movie m join m.genres g where r.user.id = :userId group by g.id")
     List<GenreStat> findGenreStats(@Param("userId") Long userId);
 
