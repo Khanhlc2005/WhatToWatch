@@ -37,7 +37,9 @@ class OllamaClient:
             payload["system"] = system_prompt
         if response_format is not None:
             payload["format"] = response_format
-            payload["options"] = {"temperature": 0, "num_predict": 512}
+            # Ollama's default window silently drops the start of a long prompt (rules and movie data).
+            payload["options"] = {"temperature": 0, "num_predict": 512,
+                                  "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "8192"))}
 
         try:
             response = requests.post(url, json=payload, timeout=(5, int(os.getenv("OLLAMA_READ_TIMEOUT_SECONDS", "300"))))

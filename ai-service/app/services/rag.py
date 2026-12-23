@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from app.schemas.chat import ChatHistoryMessage
 from app.schemas.rag import AnswerMovie, MovieContext, RAGAnswer
+from app.schemas.retrieval import MovieFilters
 from app.services.chat_filters import extract_chat_filters
 
 SAMPLE_CONTEXT_PATH = Path(__file__).resolve().parents[1] / "data" / "sample_movie_context.json"
@@ -193,8 +194,10 @@ def _recommendation_bounds(question: str) -> tuple[int, int] | None:
     return 3, 5
 
 
-def _recommendation_candidates(question: str, context: list[MovieContext]) -> list[MovieContext]:
-    filters = extract_chat_filters(question).retrieval
+def _recommendation_candidates(
+    question: str, context: list[MovieContext], filters: MovieFilters | None = None,
+) -> list[MovieContext]:
+    filters = filters or extract_chat_filters(question).retrieval
     genres = {value.casefold() for value in filters.genres}
     excluded = {value.casefold() for value in filters.exclude_genres}
     languages = {value.casefold() for value in filters.languages}
@@ -222,12 +225,14 @@ def _recommendation_candidates(question: str, context: list[MovieContext]) -> li
     return candidates
 
 
-def _complete_recommendations(question: str, result: RAGAnswer, context: list[MovieContext]) -> RAGAnswer:
+def _complete_recommendations(
+    question: str, result: RAGAnswer, context: list[MovieContext], filters: MovieFilters | None = None,
+) -> RAGAnswer:
     bounds = _recommendation_bounds(question)
     if bounds is None or result.status != "answered":
         return result
     minimum, maximum = bounds
-    candidates = _recommendation_candidates(question, context)
+    candidates = _recommendation_candidates(question, context, filters)
     if not candidates:
         return RAGAnswer(
             status="no_match",
@@ -272,12 +277,16 @@ def _grounded_response(question: str, result: RAGAnswer, context: list[MovieCont
     query = question.casefold()
     if any(word in query for word in ("đạo diễn", "director", "directed")) and len(selected) == 1 and selected[0].director:
         answer = selected[0].director
+        if len(answer) < 12:  # the schema rejects a bare short name such as "Tim Burton"
+            answer = f"{selected[0].title} was directed by {answer}."
     elif any(word in query for word in ("thời lượng", "runtime", "how long")) and len(selected) == 1 and selected[0].runtime_minutes:
         answer = f"Runtime: {selected[0].runtime_minutes} minutes."
     elif any(word in query for word in ("năm phát hành", "release year", "released", "năm nào")) and len(selected) == 1 and selected[0].year:
         answer = f"The movie was released in {selected[0].year}."
     elif any(word in query for word in ("nội dung", "tóm tắt", "plot", "summary")) and len(selected) == 1 and selected[0].overview:
         answer = selected[0].overview
+        if len(answer) < 12:
+            answer = f"{selected[0].title}: {answer}"
     elif len(selected) > 1:
         answer = f"I found {len(selected)} matching movies in the provided context."
     else:
@@ -322,6 +331,7 @@ def answer_question(
     generate: Callable[[str, str], str],
     history: list[ChatHistoryMessage] | None = None,
     summary: str | None = None,
+    filters: MovieFilters | None = None,
 ) -> RAGAnswer:
     """Generate one grounded answer; callers provide the model adapter."""
     if not question.strip():
@@ -345,14 +355,25 @@ def answer_question(
         raw = generate(prompt, SYSTEM_PROMPT)
         try:
             grounded = _grounded_response(question, parse_answer(raw, context), context)
-            return _complete_recommendations(question, grounded, context)
+            return _complete_recommendations(question, grounded, context, filters)
         except (RAGFormatError, RAGGroundingError):
             if attempt:
                 salvaged = _salvage_grounded(raw, context)
                 if salvaged is None:
-                    raise
+                    # A list request from a live search (filters given) can still be served from its
+                    # verified results. Any other caller keeps failing closed.
+                    candidates = _recommendation_candidates(question, context, filters)
+                    if filters is None or _recommendation_bounds(question) is None or not candidates:
+                        raise
+                    logger.warning("model answer rejected twice; listing verified search results instead")
+                    first = candidates[0]
+                    salvaged = RAGAnswer(
+                        status="answered", answer="Movies from the search results.",
+                        movies=[AnswerMovie(movie_id=first.movie_id, title=first.title,
+                                            reason=_grounded_reason(question, first))],
+                    )
                 grounded = _grounded_response(question, salvaged, context)
-                return _complete_recommendations(question, grounded, context)
+                return _complete_recommendations(question, grounded, context, filters)
             prompt += (
                 "\n\nYour previous response failed schema or source validation. "
                 "Reconsider the question and context, then return a complete valid JSON object. "

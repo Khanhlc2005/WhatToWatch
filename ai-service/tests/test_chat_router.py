@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from requests import ConnectionError
 
-from app.api.routers.chat import _referenced_movie_id
 from app.llm_client import OllamaClient
 from app.main import app
 from app.schemas.chat import ChatRequest
+from app.services.chat_followup import resolve_reference
 from app.services.rag import load_sample_context
 
 client = TestClient(app)
@@ -160,4 +160,5 @@ def test_ordinal_references_point_into_the_last_shown_list(message, expected) ->
         {"role": "assistant", "content": "Older list", "movie_ids": [99]},
         {"role": "assistant", "content": "Three movies", "movie_ids": [11, 22, 33]},
     ])
-    assert _referenced_movie_id(request) == expected
+    reference = resolve_reference(request.message, request.history)
+    assert (reference.movie_ids[0] if reference else None) == expected

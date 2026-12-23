@@ -15,6 +15,9 @@ export interface ChatMessageProps {
   time?: string;
   movies?: RecommendedMovie[];
   status?: ChatStatus;
+  // True for the reply just received, which is revealed progressively.
+  typing?: boolean;
+  onTyped?: () => void;
 }
 
 // Each reply status that is not a normal answer gets its own note; `error` also gets a danger border.
@@ -50,19 +53,41 @@ function Pick({ movie, index }: { movie: RecommendedMovie; index: number }): Rea
   </li>;
 }
 
-export default function ChatMessage({ role, content, time, movies = [], status }: ChatMessageProps): React.ReactElement {
+// Reveals a new reply a few characters at a time; anyone who prefers less motion gets it at once.
+function useTyped(text: string, animate: boolean): string {
+  const [length, setLength] = useState(animate ? 0 : text.length);
+  useEffect(() => {
+    if (!animate) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setLength(text.length); return; }
+    const step = Math.max(2, Math.ceil(text.length / 80));
+    let shown = 0;
+    const timer = window.setInterval(() => {
+      shown = Math.min(text.length, shown + step);
+      setLength(shown);
+      if (shown === text.length) window.clearInterval(timer);
+    }, 20);
+    return () => window.clearInterval(timer);
+  }, [text, animate]);
+  return animate ? text.slice(0, length) : text;
+}
+
+export default function ChatMessage({ role, content, time, movies = [], status, typing = false, onTyped }: ChatMessageProps): React.ReactElement {
   const user = role === 'user';
+  const prose = movies.reduce((rest, movie) => rest.replace(`\n- ${movie.title}: ${movie.reason}`, ''), content);
+  const text = useTyped(prose, typing);
+  const complete = text.length === prose.length;
+  useEffect(() => { if (typing && complete) onTyped?.(); }, [typing, complete, onTyped]);
   const note = !user && status && status !== 'answered' ? statusNotes[status] : null;
   const classes = [styles.message, user ? styles.user : styles.bot, !user && status === 'error' && styles.failed]
     .filter(Boolean).join(' ');
-  return <article className={classes}>
+  return <article className={classes} aria-busy={!complete}>
     <span className={styles.who}>
       {user ? 'You' : 'WhatToWatch'}
       {time && <span className={styles.time}>{time}</span>}
     </span>
-    {content && <p>{content}</p>}
-    {note && <StatusNote tone={note.tone}>{note.text}</StatusNote>}
-    {movies.length > 0 && <>
+    {prose && <p>{text}</p>}
+    {complete && note && <StatusNote tone={note.tone}>{note.text}</StatusNote>}
+    {complete && movies.length > 0 && <>
       <Perforation inset />
       <ol className={styles.picks}>
         {movies.map((movie, index) => <Pick key={movie.movie_id} movie={movie} index={index} />)}

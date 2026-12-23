@@ -1,23 +1,38 @@
+import json
 import logging
-import re
+import queue
+import threading
+from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from requests import RequestException
 
 from app.llm_client import OllamaClient
 from app.schemas.chat import ChatFilterRequest, ChatRequest, ChatResponse
-from app.schemas.rag import RAGAnswer
+from app.schemas.rag import AnswerMovie, RAGAnswer
 from app.schemas.retrieval import MovieSearchRequest
 from app.services.chat_filters import ExtractedChatFilters, extract_chat_filters
+from app.services.chat_followup import (
+    SearchPlan,
+    answer_superlative,
+    apply_relative,
+    chitchat_reply,
+    complete_clarification,
+    plan_search,
+    resolve_reference,
+    shown_ids,
+    superlative_ids,
+)
 from app.services.chat_tools import (
     answer_with_comparison_tool,
     answer_with_detail_tool,
+    has_fact,
     is_comparison,
     is_detail,
 )
 from app.services.context_builder import (
-    MAX_CONTEXT_MOVIES,
     MAX_RETRIEVAL_CANDIDATES,
     MovieCatalogUnavailable,
     build_context_for_movie_ids,
@@ -33,43 +48,13 @@ from app.services.retrieval import search_movies
 
 logger = logging.getLogger(__name__)
 
+# tool_name of a reply that is the assistant talking (greeting, "which one?"), not a failed lookup.
+CONVERSATION = "conversation"
+
 router = APIRouter(
     prefix="/internal/chat",
     tags=["Chatbot"],
 )
-
-
-# "the first one", "phim thứ hai": a position in the list the assistant showed last.
-# The word after the ordinal matters: "the first film by Nolan" is a new search, not a reference.
-ORDINALS = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "last": -1,
-            "đầu tiên": 0, "thứ nhất": 0, "thứ 1": 0, "thứ hai": 1, "thứ 2": 1,
-            "thứ ba": 2, "thứ 3": 2, "cuối cùng": -1}
-ORDINAL_REFERENCE = re.compile(
-    r"\bthe (first|1st|second|2nd|third|3rd|last) (?:one\b|(?:movie|film)\b(?!\s+(?:by|of|from|in|about)\b))"
-    r"|(?:phim|cái) (đầu tiên|thứ nhất|thứ 1|thứ hai|thứ 2|thứ ba|thứ 3|cuối cùng)(?!\s+(?:của|về|do)\b)"
-)
-
-
-def _referenced_movie_id(request: ChatRequest) -> int | None:
-    match = ORDINAL_REFERENCE.search(request.message.casefold())
-    if match is None:
-        return None
-    position = ORDINALS[match[1] or match[2]]
-    for turn in reversed(request.history):
-        if turn.role == "assistant" and turn.movie_ids:
-            return turn.movie_ids[position] if position < len(turn.movie_ids) else None
-    return None
-
-
-def _follow_up_movie_ids(request: ChatRequest) -> list[int]:
-    question = request.message.casefold()
-    references = ("phim đó", "phim này", "bộ phim đó", "bộ phim này", "phim ấy", "the movie", "that film", "this film")
-    if not any(reference in question for reference in references):
-        return []
-    for turn in reversed(request.history):
-        if turn.role == "assistant" and turn.movie_ids:
-            return turn.movie_ids[:MAX_CONTEXT_MOVIES]
-    return []
 
 
 def _validated_filters(message: str, filters) -> ExtractedChatFilters:
@@ -88,41 +73,117 @@ def chat_filters(request: ChatFilterRequest) -> ExtractedChatFilters:
 @router.post("", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
     """Retrieve real movies, hydrate them from MySQL, then generate a grounded answer."""
+    return _answer(request, lambda stage: None)
+
+
+@router.post("/stream")
+def chat_stream(request: ChatRequest) -> StreamingResponse:
+    """The same answer as server-sent events: progress stages, then one result or error.
+
+    The model's own tokens are not forwarded: its output is only usable after it has been validated.
+    """
+    events: queue.Queue = queue.Queue()
+
+    def work() -> None:
+        try:
+            response = _answer(request, lambda stage: events.put(("stage", {"stage": stage})))
+            events.put(("result", response.model_dump(mode="json")))
+        except HTTPException as exc:
+            events.put(("error", {"status": exc.status_code, "detail": exc.detail}))
+        except Exception:
+            logger.exception("Chat stream failed")
+            events.put(("error", {"status": 500, "detail": "Chat failed"}))
+
+    def body():
+        threading.Thread(target=work, daemon=True).start()
+        while True:
+            name, data = events.get()
+            yield f"event: {name}\ndata: {json.dumps(data)}\n\n"
+            if name != "stage":
+                return
+
+    return StreamingResponse(body(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+def _answer(request: ChatRequest, progress: Callable[[str], None]) -> ChatResponse:
+    progress("understanding")
     extracted = _validated_filters(request.message, request.filters)
+    # Callers that pass their own context get exactly that; conversation handling applies to real chats.
+    live = request.movie_context is None
+    if live and (small_talk := chitchat_reply(request.message)):
+        return _response(small_talk, extracted, CONVERSATION)
+
     comparison = is_comparison(request.message)
     context = request.movie_context if request.movie_context is not None else []
-    referenced_id = None if comparison else _referenced_movie_id(request)
+    message = complete_clarification(request.message, request.history) if live else request.message
+    question = message
+    filters = None
     search = None
-    if request.movie_context is None and referenced_id is not None:
-        # The question is about one movie already shown: new search results would only distract the model.
+    reference = None
+    try:
+        if live and not comparison and (ids := superlative_ids(request.message, request.history)) is not None:
+            if not ids:
+                return _response(RAGAnswer(status="insufficient_context",
+                                           answer="Which movies should I compare? Please give two titles.",
+                                           movies=[]), extracted, CONVERSATION)
+            return _response(answer_superlative(request.message, build_context_for_movie_ids(ids)),
+                             extracted, "compare_movies")
+        if live and not comparison:
+            reference = resolve_reference(message, request.history, request.summary)
+        if reference and reference.question:
+            return _response(RAGAnswer(status="insufficient_context", answer=reference.question, movies=[]),
+                             extracted, CONVERSATION)
+        if reference:
+            # The question is about one movie already shown: new search results would only distract the model.
+            context = build_context_for_movie_ids(reference.movie_ids)
+            if reference.from_start and context:
+                movie = context[0]
+                return _response(RAGAnswer(
+                    status="answered", answer=f"The first movie we talked about was {movie.title}.",
+                    movies=[AnswerMovie(movie_id=movie.movie_id, title=movie.title,
+                                        reason="First movie shown in this conversation")],
+                ), extracted)
+    except MovieCatalogUnavailable as exc:
+        logger.exception("Chat catalog lookup failed")
+        raise HTTPException(status_code=503, detail="Movie catalog is unavailable") from exc
+
+    if live and not comparison and (reference is None or (reference.similar and context)):
         try:
-            context = build_context_for_movie_ids([referenced_id])
+            if reference:
+                source = context[0]
+                plan = SearchPlan(
+                    query=f"{source.title}. {', '.join(source.genres)}. {source.overview or ''}"[:1000],
+                    question=f"Recommend movies similar to {source.title}.",
+                    filters=extracted, exclude_ids=set(reference.movie_ids),
+                )
+            else:
+                plan = plan_search(request.message, request.history, request.filters)
+            if plan.relative:
+                apply_relative(plan, build_context_for_movie_ids(shown_ids(request.history)))
         except MovieCatalogUnavailable as exc:
             logger.exception("Chat catalog lookup failed")
             raise HTTPException(status_code=503, detail="Movie catalog is unavailable") from exc
-    elif request.movie_context is None and not comparison:
-        prior_ids = _follow_up_movie_ids(request)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail="Invalid filters in the question") from exc
+        extracted, question, filters = plan.filters, plan.question, plan.filters.retrieval
         try:
+            progress("searching")
+            # Ask for enough extra hits to still fill the list after the shown ones are removed.
+            limit = min(100, MAX_RETRIEVAL_CANDIDATES + len(plan.exclude_ids))
             search = search_movies(MovieSearchRequest(
-                query=request.message, mode="hybrid",
-                rerank=True, candidate_k=20,
-                limit=MAX_RETRIEVAL_CANDIDATES, filters=extracted.retrieval,
+                query=plan.query, mode="hybrid",
+                rerank=True, candidate_k=max(20, limit), limit=limit, filters=filters,
             ))
         except Exception as exc:
             logger.exception("Chat retrieval failed")
             raise HTTPException(status_code=503, detail="Movie retrieval is unavailable") from exc
+        if plan.exclude_ids:
+            search = search.model_copy(update={
+                "hits": [hit for hit in search.hits if hit.movie_id not in plan.exclude_ids],
+            })
         try:
+            progress("reading")
             context = build_movie_context(search, director=extracted.director, actor=extracted.actor)
-            if prior_ids:
-                prior_context = build_context_for_movie_ids(prior_ids)
-                retrieved_by_id = {movie.movie_id: movie for movie in context}
-                prior_context = [
-                    movie.model_copy(update={"genres": retrieved_by_id[movie.movie_id].genres})
-                    if movie.movie_id in retrieved_by_id else movie
-                    for movie in prior_context
-                ]
-                seen = {movie.movie_id for movie in prior_context}
-                context = (prior_context + [movie for movie in context if movie.movie_id not in seen])[:MAX_CONTEXT_MOVIES]
         except MovieCatalogUnavailable as exc:
             logger.exception("Chat catalog lookup failed")
             raise HTTPException(status_code=503, detail="Movie catalog is unavailable") from exc
@@ -132,34 +193,45 @@ def chat(request: ChatRequest) -> ChatResponse:
         if comparison:
             result = answer_with_comparison_tool(request.message, context, request.history)
             tool_name = "compare_movies"
-        elif request.movie_context is None and not context and (search is None or not search.hits):
+        elif live and not context and (search is None or not search.hits):
             result = RAGAnswer(
                 status="no_match", answer="No matching movies were found in the available data.", movies=[],
             )
-        elif is_detail(request.message):
-            result = answer_with_detail_tool(request.message, context, request.history)
+        elif (reference is None or not reference.similar) and (
+            is_detail(message) or (reference is not None and context and has_fact(message, context[0]))
+        ):
+            # A resolved reference is already the only movie in context; its facts need no model.
+            result = answer_with_detail_tool(message, context, [] if reference else request.history)
             tool_name = "movie_detail"
         else:
+            def generate(prompt: str, system: str) -> str:
+                progress("writing")
+                return OllamaClient().generate(
+                    prompt, system_prompt=system, response_format=RAGAnswer.model_json_schema(),
+                )
+
             result = answer_question(
-                request.message,
+                question,
                 context,
-                lambda prompt, system: OllamaClient().generate(
-                    prompt,
-                    system_prompt=system,
-                    response_format=RAGAnswer.model_json_schema(),
-                ),
+                generate,
                 history=request.history,
                 summary=request.summary,
+                filters=filters,
             )
     except MovieCatalogUnavailable as exc:
         raise HTTPException(status_code=503, detail="Movie catalog is unavailable") from exc
     except RAGInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (RAGFormatError, RAGGroundingError) as exc:
+        logger.warning("Chat answer rejected: %s", exc)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except RequestException as exc:
         raise HTTPException(status_code=503, detail="Ollama is unavailable") from exc
 
+    return _response(result, extracted, tool_name)
+
+
+def _response(result: RAGAnswer, extracted: ExtractedChatFilters, tool_name: str | None = None) -> ChatResponse:
     details = "\n".join(f"- {movie.title}: {movie.reason}" for movie in result.movies)
     reply = result.answer + ("\n" + details if details else "")
     return ChatResponse(**result.model_dump(), reply=reply,

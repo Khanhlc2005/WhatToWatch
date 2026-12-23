@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
 import { ChatMessage, ChatReply, Conversation, ConversationDetail } from '../lib/chat';
+import { ChatStage, streamChat } from '../lib/chatStream';
 import { formatClock } from '../lib/apiTime';
 import ChatComposer from '../components/chat/ChatComposer';
 import ChatMessageView from '../components/chat/ChatMessage';
@@ -31,12 +32,15 @@ export default function ChatPage() {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [stage, setStage] = useState<ChatStage | null>(null);
+  // The reply just received, which appears word by word.
+  const [typing, setTyping] = useState<ChatMessage | null>(null);
   const [error, setError] = useState('');
-  const bottom = useRef<HTMLDivElement>(null);
+  const feed = useRef<HTMLDivElement>(null);
   // A conversation already on screen, so selecting it must not reload it and clear the error.
   const shown = useRef<number | null>(null);
 
-  const handleUnauthorized = useCallback((response: Response): boolean => {
+  const handleUnauthorized = useCallback((response: { status: number }): boolean => {
     if (response.status !== 401) return false;
     void router.replace('/login?next=%2Fchat');
     return true;
@@ -72,7 +76,10 @@ export default function ChatPage() {
     return () => { active = false; };
   }, [selectedId, handleUnauthorized]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, sending]);
+  const scrollDown = useCallback(() => {
+    feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: 'smooth' });
+  }, []);
+  useEffect(() => { scrollDown(); }, [messages, sending, scrollDown]);
 
   async function refreshConversations() {
     const response = await fetch('/api/chat/conversations');
@@ -91,14 +98,12 @@ export default function ChatPage() {
     setMessages(pending);
     setDraft('');
     setSending(true);
+    setStage(null);
     setError('');
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId: selectedId, message })
-      });
+      const response = await streamChat({ conversationId: selectedId, message }, setStage);
       if (handleUnauthorized(response)) return;
-      const body = await response.json();
+      const body = response.body;
       if (!response.ok) {
         // The backend kept the message: stay in that conversation so sending again does not duplicate it.
         if (typeof body.conversationId === 'number') {
@@ -111,11 +116,14 @@ export default function ChatPage() {
         throw new Error(body.message || 'Could not send your message.');
       }
       const reply = body as ChatReply;
-      setMessages(current => [...current, {
+      const answer: ChatMessage = {
         role: 'assistant', content: reply.reply, recommendedMovies: reply.recommendedMovies || [],
-        createdAt: reply.createdAt, status: reply.status
-      }]);
-      if (selectedId === null) setSelectedId(reply.conversationId);
+        createdAt: reply.createdAt, status: reply.toolName === 'conversation' ? undefined : reply.status
+      };
+      setTyping(answer);
+      setMessages(current => [...current, answer]);
+      // The reply is already on screen, so selecting its new conversation must not reload it.
+      if (selectedId === null) { shown.current = reply.conversationId; setSelectedId(reply.conversationId); }
       await refreshConversations();
     } catch (reason) {
       setMessages(previous);
@@ -153,7 +161,7 @@ export default function ChatPage() {
           onNew={() => { setSelectedId(null); setMessages([]); setError(''); }}
           onSelect={setSelectedId} onDelete={id => void removeConversation(id)} />
         <section className={styles.chat} aria-label='Conversation'>
-          <div className={styles.feed} aria-live='polite'>
+          <div ref={feed} className={styles.feed} aria-live='polite'>
             {loading && <StatusNote tone='loading'>Loading conversation…</StatusNote>}
             {!loading && messages.length === 0 && <div className={styles.empty}>
               <h2>What should you watch today?</h2>
@@ -161,10 +169,10 @@ export default function ChatPage() {
             </div>}
             {messages.map((item, index) => <ChatMessageView key={item.id || `${item.role}-${index}`}
               role={item.role} content={item.content} time={formatClock(item.createdAt)}
-              movies={item.recommendedMovies} status={item.status} />)}
-            <div ref={bottom} />
+              movies={item.recommendedMovies} status={item.status}
+              typing={item === typing} onTyped={scrollDown} />)}
           </div>
-          <ChatComposer value={draft} onChange={setDraft} onSend={send} sending={sending} loading={loading} error={error}
+          <ChatComposer value={draft} onChange={setDraft} onSend={send} sending={sending} stage={stage} loading={loading} error={error}
             suggestions={!loading && messages.length === 0 ? suggestions : undefined} />
         </section>
       </div>

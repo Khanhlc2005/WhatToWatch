@@ -1,5 +1,7 @@
 package com.project.movie_recommendation.client;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.movie_recommendation.dto.ai.AiChatRequest;
 import com.project.movie_recommendation.dto.ai.AiChatHistoryMessage;
 import com.project.movie_recommendation.dto.ai.AiChatResponse;
@@ -16,11 +18,20 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import java.util.List;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.function.Consumer;
 
 @Slf4j
 @Component
 public class AiServiceClient {
+
+    private static final ObjectMapper EVENTS = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private final RestClient searchClient;
     private final RestClient chatClient;
@@ -74,6 +85,48 @@ public class AiServiceClient {
             log.error("Failed to connect to AI Service: {}", e.getMessage());
             throw new AiServiceUnavailableException("The AI service is unavailable", e);
         }
+    }
+
+    /** Same answer as {@link #sendChatMessage}, reporting each progress stage while the AI works. */
+    public AiChatResponse streamChatMessage(String message, List<AiChatHistoryMessage> history, String summary,
+                                            Consumer<String> onStage) {
+        try {
+            return chatClient.post()
+                    .uri("/internal/chat/stream")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(AiChatRequest.builder().message(message).history(history).summary(summary).build())
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw new AiServiceUnavailableException("The AI service returned " + response.getStatusCode());
+                        }
+                        return readChatEvents(response.getBody(), onStage);
+                    });
+        } catch (AiServiceUnavailableException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to stream from AI Service: {}", e.getMessage());
+            throw new AiServiceUnavailableException("The AI service is unavailable", e);
+        }
+    }
+
+    private AiChatResponse readChatEvents(InputStream body, Consumer<String> onStage) throws IOException {
+        BufferedReader lines = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+        String event = "";
+        for (String line = lines.readLine(); line != null; line = lines.readLine()) {
+            if (line.startsWith("event: ")) {
+                event = line.substring(7);
+            } else if (line.startsWith("data: ")) {
+                String data = line.substring(6);
+                if (event.equals("stage")) {
+                    onStage.accept(EVENTS.readTree(data).path("stage").asText());
+                } else if (event.equals("result")) {
+                    return EVENTS.readValue(data, AiChatResponse.class);
+                } else {
+                    throw new AiServiceUnavailableException("The AI service could not answer: " + data);
+                }
+            }
+        }
+        throw new AiServiceUnavailableException("The AI service closed the chat stream without an answer");
     }
 
     public AiMovieSearchResponse searchSimilarMovies(String query, int limit) {
