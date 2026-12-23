@@ -4,15 +4,13 @@ import com.project.movie_recommendation.dto.request.MovieFilterRequest;
 import com.project.movie_recommendation.dto.response.*;
 import com.project.movie_recommendation.exception.AppException;
 import com.project.movie_recommendation.exception.ErrorCode;
+import com.project.movie_recommendation.service.HomeFeedService;
 import com.project.movie_recommendation.service.MovieService;
 import com.project.movie_recommendation.service.RecommendationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,29 +22,15 @@ import java.util.List;
 public class MovieController {
     MovieService movieService;
     RecommendationService recommendationService;
+    HomeFeedService homeFeedService;
 
     @GetMapping("/home-feed")
     public ApiResponse<HomeFeedResponse> getHomeFeed(
-            @RequestParam(defaultValue = "10") int limit) {
-        if (limit < 1 || limit > 50) {
-            throw new AppException(ErrorCode.INVALID_SEARCH_PARAMS);
-        }
-        RecommendationMovieResponse recommendation = resolveRecommendationsForHomeFeed(limit);
+            @RequestParam(required = false) Long previousHero,
+            @RequestParam(required = false) Long keepHero) {
         return ApiResponse.<HomeFeedResponse>builder()
-                .result(movieService.getHomeFeed(recommendation, limit))
+                .result(homeFeedService.getHomeFeed(previousHero, keepHero))
                 .build();
-    }
-
-    private RecommendationMovieResponse resolveRecommendationsForHomeFeed(int limit) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-            return new RecommendationMovieResponse("guest", List.of());
-        }
-        try {
-            return recommendationService.recommend(limit);
-        } catch (Exception e) {
-            return new RecommendationMovieResponse("unavailable", List.of());
-        }
     }
 
     @GetMapping("/recommendations")

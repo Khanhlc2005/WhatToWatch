@@ -1,5 +1,6 @@
 package com.project.movie_recommendation.dto.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -14,11 +15,28 @@ public final class AiRecommendationContracts {
 
     public record PreferenceResponse(String status) {}
 
+    // Absent rather than null when unused: the AI service rejects "filters": null.
     public record RecommendationRequest(
             @JsonProperty("user_id") Long userId,
             int limit,
             String ranking,
-            @JsonProperty("exclude_movie_ids") List<Long> excludeMovieIds) {}
+            @JsonProperty("exclude_movie_ids") List<Long> excludeMovieIds,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Filters filters) {
+        public RecommendationRequest(Long userId, int limit, String ranking, List<Long> excludeMovieIds) {
+            this(userId, limit, ranking, excludeMovieIds, null);
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Filters(
+            @JsonProperty("year_min") Integer yearMin,
+            @JsonProperty("year_max") Integer yearMax,
+            List<String> genres,
+            @JsonProperty("rating_min") Double ratingMin) {
+        public Filters(Integer yearMin, Integer yearMax) {
+            this(yearMin, yearMax, null, null);
+        }
+    }
 
     public record RecommendationResponse(String status, List<Hit> hits) {}
 

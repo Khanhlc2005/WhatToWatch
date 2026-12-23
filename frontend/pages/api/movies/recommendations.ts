@@ -11,9 +11,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return;
   }
   try {
-    const result = await backendRequest<RecommendationResult>('/movies/recommendations?limit=10', {
+    const result = await backendRequest<RecommendationResult>('/movies/recommendations?limit=100', {
       headers: { Authorization: 'Bearer ' + token }
-    }, 120000);
+    }, 45000);
     res.status(200).json(result);
   } catch (error) {
     sendError(res, error);

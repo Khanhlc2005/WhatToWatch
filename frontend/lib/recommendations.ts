@@ -16,7 +16,7 @@ export type RecommendationResult = {
   hits: RecommendationHit[];
 };
 
-export function recommendationReason(hit: RecommendationHit): string {
+export function recommendationReason(hit: Pick<RecommendationHit, 'reasons'>): string {
   const codes = new Set((hit.reasons || []).map(reason => reason.code));
   if (codes.has('profile_similarity') && codes.has('imdb_rating')) return 'Matches your taste · Highly rated on IMDb';
   if (codes.has('profile_similarity')) return 'Matches your taste';

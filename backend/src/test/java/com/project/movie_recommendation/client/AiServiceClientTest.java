@@ -19,7 +19,7 @@ class AiServiceClientTest {
     final RestClient.Builder builder = RestClient.builder().baseUrl("http://ai.invalid");
     final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     final RestClient rest = builder.build();
-    final AiServiceClient ai = new AiServiceClient(rest, rest);
+    final AiServiceClient ai = new AiServiceClient(rest, rest, rest);
     final AiRecommendationContracts.PreferenceSnapshot snapshot =
             new AiRecommendationContracts.PreferenceSnapshot(1L, List.of());
     final AiRecommendationContracts.RecommendationRequest request =
@@ -72,6 +72,21 @@ class AiServiceClientTest {
         server.expect(requestTo("http://ai.invalid/internal/qdrant/search"))
                 .andRespond(req -> { throw new SocketTimeoutException("mock timeout"); });
         assertNull(ai.searchSimilarMovies("space exploration", 10));
+        server.verify();
+    }
+
+    @Test
+    void unusedFiltersAreAbsentFromTheJsonNotNull() {
+        server.expect(requestTo("http://ai.invalid/internal/recommendations"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("filters"))))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo("http://ai.invalid/internal/recommendations"))
+                .andExpect(content().json("{\"filters\":{\"year_min\":2025}}"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("null"))))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        ai.recommendMoviesForHome(request);
+        ai.recommendMoviesForHome(new AiRecommendationContracts.RecommendationRequest(1L, 10, "final", List.of(),
+                new AiRecommendationContracts.Filters(2025, null)));
         server.verify();
     }
 }

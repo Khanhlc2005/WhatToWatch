@@ -4,15 +4,12 @@ import com.project.movie_recommendation.client.AiServiceClient;
 import com.project.movie_recommendation.dto.ai.AiMovieSearchResponse;
 import com.project.movie_recommendation.dto.ai.AiSimilarResponse;
 import com.project.movie_recommendation.dto.request.MovieFilterRequest;
-import com.project.movie_recommendation.dto.response.HomeFeedResponse;
 import com.project.movie_recommendation.dto.response.MovieDetailResponse;
 import com.project.movie_recommendation.dto.response.MovieSummaryResponse;
 import com.project.movie_recommendation.dto.response.MovieTitleMatchResponse;
 import com.project.movie_recommendation.dto.response.PageResponse;
-import com.project.movie_recommendation.dto.response.RecommendationMovieResponse;
 import com.project.movie_recommendation.dto.response.SimilarMoviesResponse;
 import com.project.movie_recommendation.dto.response.TrailerResponse;
-import com.project.movie_recommendation.entity.Genre;
 import com.project.movie_recommendation.entity.Movie;
 import com.project.movie_recommendation.exception.AppException;
 import com.project.movie_recommendation.exception.ErrorCode;
@@ -48,70 +45,8 @@ public class MovieService {
     AiServiceClient aiServiceClient;
     MovieRanking movieRanking;
 
-    private static final int HOME_FEED_GENRE_COUNT = 6;
+    private static final int GENRE_CANDIDATES = 200;
     private static final int SIMILAR_COUNT = 12;
-
-    @Transactional(readOnly = true)
-    public HomeFeedResponse getHomeFeed(RecommendationMovieResponse recommendation, int rowLimit) {
-        String recStatus = recommendation != null && recommendation.status() != null
-                ? recommendation.status()
-                : "guest";
-
-        List<MovieSummaryResponse> recommendedForYou = recommendation != null && recommendation.hits() != null
-                ? recommendation.hits().stream()
-                .map(RecommendationMovieResponse.Hit::movie)
-                .filter(Objects::nonNull)
-                .limit(rowLimit)
-                .toList()
-                : List.of();
-
-        List<MovieSummaryResponse> topRated = getTopRatedMovies().stream()
-                .limit(rowLimit)
-                .toList();
-
-        List<MovieSummaryResponse> newest = getNewestMovies().stream()
-                .limit(rowLimit)
-                .toList();
-
-        List<Genre> popularGenres = movieRepository.findPopularGenres(PageRequest.of(0, HOME_FEED_GENRE_COUNT));
-        List<HomeFeedResponse.GenreRowResponse> genreRows = popularGenres.stream()
-                .map(genre -> {
-                    MovieFilterRequest byGenre = new MovieFilterRequest();
-                    byGenre.setGenreIds(List.of(genre.getId()));
-                    List<MovieSummaryResponse> movies = movieRepository
-                            .findBy(MovieSpecification.filterMovies(byGenre, movieRanking),
-                                    q -> q.limit(rowLimit).all())
-                            .stream()
-                            .map(movieMapper::toMovieSummaryResponse)
-                            .toList();
-                    return HomeFeedResponse.GenreRowResponse.builder()
-                            .genreId(genre.getId())
-                            .genreName(genre.getName())
-                            .movies(movies)
-                            .build();
-                })
-                .filter(row -> !row.getMovies().isEmpty())
-                .toList();
-
-        Long heroMovieId = !recommendedForYou.isEmpty() ? recommendedForYou.get(0).getId()
-                : !topRated.isEmpty() ? topRated.get(0).getId()
-                : !newest.isEmpty() ? newest.get(0).getId()
-                : null;
-
-        MovieDetailResponse heroMovie = heroMovieId != null
-                ? movieRepository.findById(heroMovieId).filter(MovieService::isVisible)
-                        .map(this::toDetailWithSimilar).orElse(null)
-                : null;
-
-        return HomeFeedResponse.builder()
-                .heroMovie(heroMovie)
-                .recommendationStatus(recStatus)
-                .recommendedForYou(recommendedForYou)
-                .topRated(topRated)
-                .newest(newest)
-                .genreRows(genreRows)
-                .build();
-    }
 
     @Transactional(readOnly = true)
     public MovieDetailResponse getMovieDetail(Long id) {
@@ -193,6 +128,20 @@ public class MovieService {
         return movieRepository.findTop50ByOrderByReleaseDateDesc().stream()
                 .map(movieMapper::toMovieSummaryResponse)
                 .collect(Collectors.toList());
+    }
+
+    /** Home feed genre rows before per-user de-duplication, so the cache holds nothing about a user. */
+    @Cacheable("homeGenreRows")
+    @Transactional(readOnly = true)
+    public List<MovieSummaryResponse> getGenreCandidates(List<Long> genreIds) {
+        MovieFilterRequest byGenre = new MovieFilterRequest();
+        byGenre.setGenreIds(genreIds);
+        return movieRepository
+                .findBy(MovieSpecification.filterMovies(byGenre, movieRanking),
+                        q -> q.limit(GENRE_CANDIDATES).all())
+                .stream()
+                .map(movieMapper::toMovieSummaryResponse)
+                .toList();
     }
 
     public PageResponse<MovieSummaryResponse> filterMovies(MovieFilterRequest request, Pageable pageable) {

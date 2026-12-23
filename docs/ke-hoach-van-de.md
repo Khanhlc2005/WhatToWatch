@@ -150,3 +150,17 @@ V16 → V14 + V10 → V01 + V15 → V06 + V07 → V12 → V02 → V11 → V05 + 
 
 ## 5. Bổ sung sau
 
+
+### V24. Browse chưa cá nhân hóa và lặp phim giữa các hàng
+- **Bằng chứng cũ:** chỉ hàng "For you" (10 phim) theo gu; banner ngẫu nhiên trong top 10; không lọc trùng; frontend không dùng `GET /movies/home-feed`.
+- **Đã làm (nhánh `feat/browse-rows`, chưa push):** `HomeFeedService` trả `{status, hero, rows}`; thêm hàng "Because you liked" (tối đa 3) và "New for your taste"; lọc trùng ở backend; bỏ "Critically Acclaimed"; timeout AI riêng 5 giây (`AI_SERVICE_HOME_TIMEOUT_SECONDS`); Browse gọi một lần.
+- **Kiểm chứng (23/12/2026, MySQL mới và bản sao Qdrant, tài khoản test):** backend 44 test cộng `contextLoads`, frontend tsc/contract/lint/build đạt; hai tài khoản khác gu cho hàng khác nhau, không trùng ngoài Top 10; tắt hoặc treo AI vẫn còn hàng chung (khoảng 5,07 giây). Thời gian đã ổn định, trước → sau: khách 715 → 48 ms, đã đăng nhập 735 → 375 ms.
+- **Sửa kèm:** đóng modal bằng Escape trước đây giữ URL `/movies/{id}`; nay về lại trang cũ như nút ✕.
+- **Cách hiểu đã chọn:** một lời gọi AI lỗi thì bỏ các lời gọi sau, `unavailable` chỉ khi lời gọi gợi ý đầu tiên lỗi; phim trên banner không lặp ở hàng dưới; phim gốc xếp theo ngày chấm lần đầu (`ratings` không có `updated_at`).
+- **Còn lại:** hàng "Because you liked" vẫn bị kéo theo tên (V22): La La Land ra "Going Down in La-La Land", Up ra "Up Periscope". Lọc chung một thể loại không đủ. Khi AI chết, mỗi lần tải trang của người đã chấm sao vẫn chờ 5 giây. Cần Khánh Vũ review phần Spring Boot.
+
+### V25. Browse đợt 2: thêm hàng cá nhân hóa, "See all", chấm sao nhanh
+- **Đã làm (nhánh `feat/browse-rows`, chưa push):** hàng `watch_later`, `favorite_genre` (từ 2 phim, trung bình ≥ 3,5), `hidden_gems` (IMDb ≥ 7,0, dưới 25.000 vote), `outside_usual`; tối đa 5 hàng cá nhân hóa theo thứ tự ưu tiên, hàng khám phá xoay vòng theo ngày; "See all" sang Discover hoặc trang `/for-you` (100 phim); chấm sao trên thẻ ở Browse và `/for-you`.
+- **Sửa sau khi xem:** đánh giá 3 sao (trọng số 0 trong `preference.py`) không còn được đếm khi chọn giữa `cold_start` và `preparing`, nên không còn user kẹt ở `preparing` vì lý do này; thể loại yêu thích hòa điểm và số phim thì lấy thể loại được chấm gần đây nhất.
+- **Kiểm chứng (23/12/2026, MySQL mới và bản sao Qdrant, tài khoản test):** backend 53 test cộng `contextLoads`; frontend tsc/contract/lint/build đạt; 19 tên thể loại khớp payload Qdrant; đọc home-feed không tạo watchlist; tắt hoặc treo AI vẫn còn `watch_later` và `outside_usual`. Thời gian đã đăng nhập 370 → 300 ms, đo vào ngày `outside_usual` (hàng khám phá không gọi AI); ngày `new_for_you` hoặc `hidden_gems` có thêm một lời gọi nên sẽ chậm hơn. Khách khoảng 50 ms.
+- **Còn lại:** User chỉ chấm thấp nhận gợi ý lạ. Nút Favourite/Watch later vẫn gọi 2 request trạng thái mỗi thẻ (`/for-you` khoảng 200). `WatchlistService` có thể lỗi khi user có từ 2 list mà không có "Default Watchlist" (đọc code, chưa chạy thử). Cần Khánh Vũ review.

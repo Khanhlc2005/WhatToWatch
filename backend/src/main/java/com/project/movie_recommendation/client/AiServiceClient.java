@@ -24,19 +24,24 @@ public class AiServiceClient {
 
     private final RestClient searchClient;
     private final RestClient chatClient;
+    // Home feed calls use stored vectors only, so they get a much shorter timeout than search.
+    private final RestClient homeClient;
 
-    AiServiceClient(RestClient searchClient, RestClient chatClient) {
+    AiServiceClient(RestClient searchClient, RestClient chatClient, RestClient homeClient) {
         this.searchClient = searchClient;
         this.chatClient = chatClient;
+        this.homeClient = homeClient;
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiServiceClient(
             @Value("${ai-service.url:http://localhost:8010}") String aiServiceUrl,
             @Value("${ai-service.search-timeout-seconds:35}") int searchTimeoutSeconds,
-            @Value("${ai-service.chat-timeout-seconds:390}") int chatTimeoutSeconds) {
+            @Value("${ai-service.chat-timeout-seconds:390}") int chatTimeoutSeconds,
+            @Value("${ai-service.home-timeout-seconds:5}") int homeTimeoutSeconds) {
         this.searchClient = client(aiServiceUrl, searchTimeoutSeconds);
         this.chatClient = client(aiServiceUrl, chatTimeoutSeconds);
+        this.homeClient = client(aiServiceUrl, homeTimeoutSeconds);
     }
 
     private static RestClient client(String aiServiceUrl, int readTimeoutSeconds) {
@@ -93,8 +98,17 @@ public class AiServiceClient {
     }
 
     public AiSimilarResponse similarMovies(Long movieId, int limit) {
+        return similar(searchClient, movieId, limit);
+    }
+
+    /** Null means the call failed; an empty hit list is a valid answer. */
+    public AiSimilarResponse similarMoviesForHome(Long movieId, int limit) {
+        return similar(homeClient, movieId, limit);
+    }
+
+    private AiSimilarResponse similar(RestClient client, Long movieId, int limit) {
         try {
-            return searchClient.get()
+            return client.get()
                     .uri("/internal/qdrant/similar/{id}?limit={limit}", movieId, limit)
                     .retrieve()
                     .body(AiSimilarResponse.class);
@@ -121,8 +135,18 @@ public class AiServiceClient {
 
     public AiRecommendationContracts.RecommendationResponse recommendMovies(
             AiRecommendationContracts.RecommendationRequest request) {
+        return recommend(searchClient, request);
+    }
+
+    public AiRecommendationContracts.RecommendationResponse recommendMoviesForHome(
+            AiRecommendationContracts.RecommendationRequest request) {
+        return recommend(homeClient, request);
+    }
+
+    private AiRecommendationContracts.RecommendationResponse recommend(
+            RestClient client, AiRecommendationContracts.RecommendationRequest request) {
         try {
-            return searchClient.post()
+            return client.post()
                     .uri("/internal/recommendations")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
