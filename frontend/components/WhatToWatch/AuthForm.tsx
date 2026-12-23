@@ -9,6 +9,7 @@ import Icon, { IconName } from '../ui/Icon';
 import Perforation from '../ui/Perforation';
 import StatusNote from '../ui/StatusNote';
 import TextField from '../ui/TextField';
+import { readApiJson } from '../../lib/readApiJson';
 import styles from '../../styles/Login.module.scss';
 
 type Props = { mode: 'login' | 'register' };
@@ -35,6 +36,7 @@ export default function AuthForm({ mode }: Props) {
     setMismatch(false);
     if (isRegister && password !== confirm) {
       setMismatch(true);
+      document.getElementById('confirm')?.focus();
       return;
     }
     setBusy(true);
@@ -43,9 +45,9 @@ export default function AuthForm({ mode }: Props) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password })
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Could not complete your request.');
+      }).catch(() => { throw new Error('Could not reach WhatToWatch. Check your connection and try again.'); });
+      const body = await readApiJson<{ message?: string }>(response, 'Could not complete your request. Please try again.');
+      if (!response.ok) throw new Error(body.message || 'Could not complete your request. Please try again.');
       if (!isRegister) { invalidateLibrarySession(); window.dispatchEvent(new Event('wtw-auth-change')); }
       const next = typeof router.query.next === 'string' && router.query.next.startsWith('/') && !router.query.next.startsWith('//')
         ? router.query.next : '/browse';
@@ -61,13 +63,9 @@ export default function AuthForm({ mode }: Props) {
     <Head><title>{isRegister ? 'Sign up' : 'Sign in'} | WhatToWatch</title></Head>
     <header className={styles.authHeader}><Brand href='/' /></header>
     <main className={styles.authMain}>
-      <div className={styles.authIntro}>
+      <div className={styles.authTitle}>
         <span className={styles.eyebrow}>WELCOME TO WHAT TO WATCH</span>
         <h1>A new story<br /><em>every night.</em></h1>
-        <p>Save movies you want to watch and discover more stories worth seeing.</p>
-        <ul className={styles.perks}>
-          {perks.map(perk => <li key={perk.icon}><Icon name={perk.icon} />{perk.text}</li>)}
-        </ul>
       </div>
       <form onSubmit={submit} className={styles.authCard}>
         <div className={styles.stub}>
@@ -82,9 +80,10 @@ export default function AuthForm({ mode }: Props) {
             onChange={event => setEmail(event.target.value)} placeholder='you@example.com' />
           <TextField id='password' label='Password' type='password' required minLength={8}
             autoComplete={isRegister ? 'new-password' : 'current-password'} value={password}
-            onChange={event => setPassword(event.target.value)} placeholder='At least 8 characters' />
+            onChange={event => { setPassword(event.target.value); setMismatch(false); }}
+            hint={isRegister ? 'At least 8 characters' : undefined} />
           {isRegister && <TextField id='confirm' label='Confirm password' type='password' required minLength={8}
-            autoComplete='new-password' value={confirm} onChange={event => setConfirm(event.target.value)}
+            autoComplete='new-password' value={confirm} onChange={event => { setConfirm(event.target.value); setMismatch(false); }}
             error={mismatch ? 'The passwords do not match.' : undefined} />}
           {error && <StatusNote tone='error'>{error}</StatusNote>}
           <Button variant='primary' type='submit' block busy={busy} busyLabel='Please wait…'
@@ -96,6 +95,12 @@ export default function AuthForm({ mode }: Props) {
           </p>
         </div>
       </form>
+      <div className={styles.authDetails}>
+        <p>Save movies you want to watch and discover more stories worth seeing.</p>
+        <ul className={styles.perks}>
+          {perks.map(perk => <li key={perk.icon}><Icon name={perk.icon} />{perk.text}</li>)}
+        </ul>
+      </div>
     </main>
     <footer className={styles.strip}>
       <Perforation />

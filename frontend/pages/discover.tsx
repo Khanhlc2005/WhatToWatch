@@ -81,7 +81,7 @@ export default function Discover() {
     <Layout><main className={`${page.page} ${page.tight}`}>
       <div className={page.head}>
         <span className={page.eyebrow}>EXPLORE THE COLLECTION</span>
-        <h1>Discover movies</h1>
+        <h1 className={styles.title}>Discover movies</h1>
         <p>Narrow the catalogue by genre, era, rating, language and runtime.</p>
       </div>
       {(!RATING_FILTER_ENABLED || !GENRE_FILTER_ENABLED) && <StatusNote tone='info'>
