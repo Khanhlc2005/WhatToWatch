@@ -27,6 +27,9 @@ export default function Modal() {
   const [trailerError, setTrailerError] = useState('');
   const [trailerUnavailable, setTrailerUnavailable] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  // The movie whose trailer player the user has clicked into.
+  const [playedId, setPlayedId] = useState<typeof id>();
+  const trailerRef = useRef<HTMLIFrameElement>(null);
   const [similar, setSimilar] = useState<Movie[] | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -53,10 +56,23 @@ export default function Modal() {
     return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', onKey); };
   }, [isModal]);
 
-  // Playing the trailer records the movie in the watch history (the backend keeps one entry per movie).
+  // The trailer autoplays muted, so loading it says nothing about the user. Clicking into the player does:
+  // the page loses focus to the cross-origin iframe, which is the only signal it gives without YouTube's API.
+  useEffect(() => {
+    setPlayedId(undefined);
+    if (!isModal || !id || !videoReady) return;
+    let timer = 0;
+    const onBlur = () => {
+      timer = window.setTimeout(() => { if (document.activeElement === trailerRef.current) setPlayedId(id); });
+    };
+    window.addEventListener('blur', onBlur);
+    return () => { window.removeEventListener('blur', onBlur); window.clearTimeout(timer); };
+  }, [isModal, id, videoReady]);
+
+  // Using the trailer player records the movie in the watch history (the backend keeps one entry per movie).
   // Only opening the details does not count as watching.
   useEffect(() => {
-    if (!isModal || !id || !videoReady) return;
+    if (!isModal || !id || playedId !== id) return;
     let active = true;
     void signedIn().then(loggedIn => {
       if (!loggedIn || !active) return;
@@ -65,7 +81,7 @@ export default function Modal() {
       }).then(response => { if (response.ok && active) window.dispatchEvent(new Event('wtw-history-change')); });
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [isModal, id, videoReady]);
+  }, [isModal, id, playedId]);
 
   // Content-based matches when available; otherwise the details' same-language list stays.
   useEffect(() => {
@@ -134,7 +150,7 @@ export default function Modal() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={banner} alt='' className={[videoReady && styles.hidden, banner?.endsWith(PLACEHOLDER) && styles.placeholder].filter(Boolean).join(' ')}
             onError={event => { event.currentTarget.src = PLACEHOLDER; event.currentTarget.classList.add(styles.placeholder); }} />
-          {trailerKey && <iframe key={trailerKey} title={'Trailer ' + title} src={trailerUrl} loading='eager'
+          {trailerKey && <iframe ref={trailerRef} key={trailerKey} title={'Trailer ' + title} src={trailerUrl} loading='eager'
             allow='autoplay; encrypted-media; picture-in-picture' allowFullScreen
             onLoad={() => setVideoReady(true)} />}
         </div>

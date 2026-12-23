@@ -27,7 +27,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!(upstream.headers.get('content-type') || '').startsWith('text/event-stream')) {
       // Refused before the stream started: an ordinary JSON error envelope.
       const body = await upstream.json().catch(() => ({}));
-      const expired = upstream.status === 401 || upstream.status === 403;
+      // A 403 with a message is a refused resource, not an expired session.
+      const expired = upstream.status === 401 || (upstream.status === 403 && !body.message);
       throw new BackendApiError(expired ? 401 : upstream.ok ? 502 : upstream.status,
         body.message || (expired ? 'Your session has expired' : 'Could not send your message.'), body.result);
     }

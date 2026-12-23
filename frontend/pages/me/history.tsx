@@ -29,7 +29,7 @@ export default function WatchHistoryPage() {
   }
 
   return <ActivityPage active='history' title='Watch history' count={result?.totalElements}
-    lead='Movies you opened and watched, newest first.'>
+    lead='Movies whose trailer you played, newest first.'>
     {loading && !result && <StatusNote tone='loading'>Loading your watch history…</StatusNote>}
     {error && <StatusNote tone='error'>{error}</StatusNote>}
     {result && <>

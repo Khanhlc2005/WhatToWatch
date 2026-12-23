@@ -11,6 +11,8 @@ export type ListMembership = { id: number; name: string; count: number; checked:
 // where it can also be renamed or deleted (docs/backend-requests.md). The UI hides it and refuses the name.
 export const DEFAULT_LIST_NAME = 'Default Watchlist';
 export const LIST_NAME_MAX = 60;
+// Names of the built-in entries the library shows next to the user's lists.
+const RESERVED_NAMES = [DEFAULT_LIST_NAME, 'Favourite', 'Favorite', 'Watch later'].map(name => name.toLowerCase());
 
 // The backend looks the list up by its exact name, so a list that only differs in case or spacing is the user's own.
 export function isDefaultList(list: Pick<WatchlistSummary, 'name'>): boolean {
@@ -24,7 +26,7 @@ export function listNameParam(req: NextApiRequest, res: NextApiResponse): string
     res.status(400).json({ message: `Enter a list name of up to ${LIST_NAME_MAX} characters.` });
     return null;
   }
-  if (name.toLowerCase() === DEFAULT_LIST_NAME.toLowerCase()) {
+  if (RESERVED_NAMES.includes(name.toLowerCase())) {
     res.status(400).json({ message: 'That name is reserved. Choose another name.' });
     return null;
   }
