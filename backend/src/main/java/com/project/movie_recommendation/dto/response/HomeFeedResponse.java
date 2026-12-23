@@ -1,42 +1,19 @@
 package com.project.movie_recommendation.dto.response;
 
-import lombok.*;
-import lombok.experimental.FieldDefaults;
+import com.project.movie_recommendation.dto.ai.AiRecommendationContracts;
 
-import java.util.Collections;
 import java.util.List;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-@FieldDefaults(level = AccessLevel.PRIVATE)
-public class HomeFeedResponse {
-    MovieDetailResponse heroMovie;
-    String recommendationStatus;
+/**
+ * @param status guest, cold_start, preparing, ready or unavailable
+ * @param hero   banner movie, never one the user has rated; null when there is nothing to feature
+ * @param rows   in page order
+ */
+public record HomeFeedResponse(String status, MovieDetailResponse hero, List<Row> rows) {
+    public record Row(String id, String type, Seed seed, List<Item> items) {}
 
-    @Builder.Default
-    List<MovieSummaryResponse> recommendedForYou = Collections.emptyList();
+    /** The rated movie a "because you liked" row is based on. */
+    public record Seed(Long id, String title) {}
 
-    @Builder.Default
-    List<MovieSummaryResponse> topRated = Collections.emptyList();
-
-    @Builder.Default
-    List<MovieSummaryResponse> newest = Collections.emptyList();
-
-    @Builder.Default
-    List<GenreRowResponse> genreRows = Collections.emptyList();
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @FieldDefaults(level = AccessLevel.PRIVATE)
-    public static class GenreRowResponse {
-        Long genreId;
-        String genreName;
-
-        @Builder.Default
-        List<MovieSummaryResponse> movies = Collections.emptyList();
-    }
+    public record Item(MovieSummaryResponse movie, List<AiRecommendationContracts.Reason> reasons) {}
 }

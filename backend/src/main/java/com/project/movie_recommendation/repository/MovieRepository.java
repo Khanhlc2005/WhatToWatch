@@ -1,6 +1,5 @@
 package com.project.movie_recommendation.repository;
 
-import com.project.movie_recommendation.entity.Genre;
 import com.project.movie_recommendation.entity.Movie;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -32,6 +32,6 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     @Query(value = "SELECT * FROM movies WHERE id <> :id AND adult IS NOT TRUE AND original_language = :language AND release_date BETWEEN :fromDate AND :toDate ORDER BY COALESCE(NULLIF(tmdb_vote_average, 0), imdb_rating, 0) DESC, id ASC LIMIT 6", nativeQuery = true)
     List<Movie> findRelatedByLanguageAndDate(Long id, String language, LocalDate fromDate, LocalDate toDate);
 
-    @Query("SELECT g FROM Movie m JOIN m.genres g GROUP BY g.id, g.name ORDER BY COUNT(m.id) DESC")
-    List<Genre> findPopularGenres(Pageable pageable);
+    @Query("select new com.project.movie_recommendation.repository.MovieGenre(m.id, g.id) from Movie m join m.genres g where m.id in :ids")
+    List<MovieGenre> findGenreIds(@Param("ids") Collection<Long> ids);
 }

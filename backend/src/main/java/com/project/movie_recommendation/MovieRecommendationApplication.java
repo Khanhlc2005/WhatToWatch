@@ -7,6 +7,8 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 
+import java.time.Clock;
+
 @EnableCaching
 @SpringBootApplication
 public class MovieRecommendationApplication {
@@ -17,6 +19,11 @@ public class MovieRecommendationApplication {
 
 	@Bean
 	public CacheManager cacheManager() {
-		return new ConcurrentMapCacheManager("topRatedMovies", "newestMovies");
+		return new ConcurrentMapCacheManager("topRatedMovies", "newestMovies", "homeGenreRows");
+	}
+
+	@Bean
+	public Clock clock() {
+		return Clock.systemDefaultZone();
 	}
 }
