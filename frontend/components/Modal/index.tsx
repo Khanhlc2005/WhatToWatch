@@ -39,16 +39,18 @@ export default function Modal() {
     }
   }
 
+  // The key listener is attached while the URL is still the previous page, so it must call the latest close().
+  const closeLatest = useRef(close);
+  closeLatest.current = close;
+
   useEffect(() => {
     if (!isModal) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeLatest.current(); };
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', onKey);
     closeRef.current?.focus();
     return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', onKey); };
-    // close() only reads router state at call time.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isModal]);
 
   // Playing the trailer records the movie in the watch history (the backend keeps one entry per movie).
