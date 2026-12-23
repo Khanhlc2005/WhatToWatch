@@ -150,3 +150,10 @@ V16 → V14 + V10 → V01 + V15 → V06 + V07 → V12 → V02 → V11 → V05 + 
 
 ## 5. Bổ sung sau
 
+
+### V24. Browse chưa cá nhân hóa và lặp phim giữa các hàng
+- **Bằng chứng cũ:** chỉ hàng "For you" (10 phim) theo gu; banner ngẫu nhiên trong top 10; không lọc trùng; frontend không dùng `GET /movies/home-feed`.
+- **Đã làm (nhánh `feat/browse-rows`, chưa push):** `HomeFeedService` trả `{status, hero, rows}`; thêm hàng "Because you liked" (tối đa 3) và "New for your taste"; lọc trùng ở backend; bỏ "Critically Acclaimed"; timeout AI riêng 5 giây (`AI_SERVICE_HOME_TIMEOUT_SECONDS`); Browse gọi một lần.
+- **Kiểm chứng (23/12/2026, MySQL mới và bản sao Qdrant, tài khoản test):** backend 44 test cộng `contextLoads`, frontend tsc/contract/lint/build đạt; hai tài khoản khác gu cho hàng khác nhau, không trùng ngoài Top 10; tắt hoặc treo AI vẫn còn hàng chung (khoảng 5,07 giây). Thời gian đã ổn định, trước → sau: khách 715 → 48 ms, đã đăng nhập 735 → 375 ms.
+- **Cách hiểu đã chọn:** một lời gọi AI lỗi thì bỏ các lời gọi sau, `unavailable` chỉ khi lời gọi gợi ý đầu tiên lỗi; phim trên banner không lặp ở hàng dưới; phim gốc xếp theo ngày chấm lần đầu (`ratings` không có `updated_at`).
+- **Còn lại:** hàng "Because you liked" vẫn bị kéo theo tên (V22): La La Land ra "Going Down in La-La Land", Up ra "Up Periscope". Lọc chung một thể loại không đủ. Khi AI chết, mỗi lần tải trang của người đã chấm sao vẫn chờ 5 giây. Đóng modal bằng phím Escape trên Browse giữ URL `/movies/{id}` (`Modal.tsx`, chưa sửa). Cần Khánh Vũ review phần Spring Boot.
