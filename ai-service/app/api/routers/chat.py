@@ -1,7 +1,6 @@
 import json
 import logging
 import queue
-import re
 import threading
 from collections.abc import Callable
 

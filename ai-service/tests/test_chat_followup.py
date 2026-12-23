@@ -5,11 +5,16 @@ from app.api.routers import chat as chat_router
 from app.llm_client import OllamaClient
 from app.main import app
 from app.schemas.chat import ChatHistoryMessage
-from app.schemas.rag import MovieContext, RAGAnswer
+from app.schemas.rag import MovieContext
 from app.schemas.retrieval import MovieFilters, MovieSearchResponse
 from app.services import chat_tools
 from app.services.chat_filters import extract_chat_filters
-from app.services.chat_followup import chitchat_reply, complete_clarification, plan_search, resolve_reference
+from app.services.chat_followup import (
+    chitchat_reply,
+    complete_clarification,
+    plan_search,
+    resolve_reference,
+)
 from app.services.rag import answer_question
 
 
