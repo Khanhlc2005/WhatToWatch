@@ -60,6 +60,7 @@ docker-compose.override.yml
 CLAUDE.md
 AGENT.md
 PLAN.md
+.claude/
 # Kế hoạch đánh giá là một phần của bộ số liệu, cần được theo dõi
 !eval/PLAN.md
 
