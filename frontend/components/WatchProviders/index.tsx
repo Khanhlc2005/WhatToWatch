@@ -30,10 +30,10 @@ export default function WatchProviders({ movieId }: { movieId: string }) {
 
   return (
     <section className={styles.providers}>
-      <h3 className={styles.eyebrow}>WHERE TO WATCH</h3>
+      <h3 className={styles.eyebrow}>WHERE TO WATCH · GLOBAL</h3>
       {!current && <StatusNote tone='loading'>Loading watch providers…</StatusNote>}
       {current && !data && <StatusNote tone='error'>{FAILED}</StatusNote>}
-      {data && groups.length === 0 && <StatusNote tone='empty'>No streaming information for Vietnam.</StatusNote>}
+      {data && groups.length === 0 && <StatusNote tone='empty'>No streaming information available.</StatusNote>}
       {data && groups.length > 0 && <>
         {groups.map(([key, label]) => <div key={key} className={styles.group}>
           <span className={styles.label}>{label}</span>
@@ -50,6 +50,7 @@ export default function WatchProviders({ movieId }: { movieId: string }) {
             })}
           </ul>
         </div>)}
+        <p className={styles.credit}>Availability varies by country and may not include Vietnam.</p>
         <p className={styles.credit}>Data provided by JustWatch</p>
       </>}
     </section>

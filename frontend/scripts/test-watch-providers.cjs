@@ -49,24 +49,24 @@ const empty = { link: null, groups: { stream: [], rent: [], buy: [] } };
 
 async function run() {
   movie = { id: 1, tmdbId: 157336 };
-  tmdb = reply({ results: { VN: {
-    link: 'https://www.themoviedb.org/movie/157336/watch?locale=VN',
-    flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }],
-    rent: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/a.jpg' }]
-  } } });
+  const netflix = { provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' };
+  const local = { provider_id: 1, provider_name: 'Local', logo_path: '/l.jpg' };
+  const many = Array.from({ length: 10 }, (_, i) => ({ provider_id: 100 + i, provider_name: 'Shop ' + i, logo_path: '/s.jpg' }));
+  tmdb = reply({ results: {
+    US: { flatrate: [local, netflix], rent: many },
+    TH: { flatrate: [netflix, { ...local, provider_id: 2 }, { provider_id: 9, provider_name: 'No logo' }] },
+    JP: { flatrate: [netflix] }
+  } });
   let res = await get();
   assert.equal(res.code, 200);
-  assert.deepEqual(res.body, {
-    link: 'https://www.themoviedb.org/movie/157336/watch?locale=VN',
-    groups: {
-      stream: [{ id: 8, name: 'Netflix', logoPath: '/n.jpg' }],
-      rent: [{ id: 2, name: 'Apple TV', logoPath: '/a.jpg' }],
-      buy: []
-    }
-  });
+  assert.equal(res.body.link, 'https://www.themoviedb.org/movie/157336/watch');
+  assert.deepEqual(res.body.groups.stream.map(item => item.name), ['Netflix', 'Local']);
+  assert.deepEqual(res.body.groups.stream[0], { id: 8, name: 'Netflix', logoPath: '/n.jpg' });
+  assert.equal(res.body.groups.rent.length, 8);
+  assert.deepEqual(res.body.groups.buy, []);
   assert.equal(requests[0].pathname, '/3/movie/157336/watch/providers');
 
-  tmdb = reply({ results: { US: { link: 'https://example.com' } } });
+  tmdb = reply({ results: {} });
   res = await get();
   assert.equal(res.code, 200);
   assert.deepEqual(res.body, empty);
@@ -90,6 +90,6 @@ async function run() {
   assert.equal((await get('abc')).code, 400);
   assert.equal((await get('1', 'POST')).code, 405);
   assert.equal(requests.length, before);
-  console.log('Watch providers: PASS (VN groups, no VN, TMDB failure, no tmdbId/key, validation)');
+  console.log('Watch providers: PASS (merged countries, group limit, no data, TMDB failure, no tmdbId/key, validation)');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
