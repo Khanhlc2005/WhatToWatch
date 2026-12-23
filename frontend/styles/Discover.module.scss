@@ -8,3 +8,15 @@
   .layout { grid-template-columns: 1fr; }
   .side { position: static; }
 }
+
+// Title with a hairline, like the movie row headings. Doubled class beats Page.module's `.head h1`.
+.title.title {
+  display: flex;
+  align-items: center;
+  gap: $space-4;
+  font-size: 26px;
+  line-height: 32px;
+  font-style: italic;
+  &::after { content: ''; flex: 1; height: 1px; background: $line; }
+  @media (min-width: $bp-lg) { font-size: 40px; line-height: 46px; }
+}

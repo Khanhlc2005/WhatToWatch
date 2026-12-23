@@ -16,7 +16,7 @@ export default function HomeRow({ row, rating }: { row: Row; rating?: QuickRatin
 
   return <section id={rowAnchor(row)} className={styles.section}>
     <SectionHeading title={rowTitle(row).heading} stamp={row.type === 'for_you' ? 'PERSONALIZED' : undefined}
-      count={`${movies.length} ${movies.length === 1 ? 'MOVIE' : 'MOVIES'}`} seeAll={seeAllHref(row)} />
+      seeAll={seeAllHref(row)} />
     {row.type === 'for_you' && <StatusNote tone='info'>Ranked by your preferences and IMDb rating.</StatusNote>}
     <MovieRow movies={movies} reasons={reasons} ranked={row.type === 'top_rated'} rating={rating} />
   </section>;
